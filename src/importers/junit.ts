@@ -57,9 +57,17 @@ function findAll(node: XmlNode, name: string, out: XmlNode[] = []): XmlNode[] {
 
 export function importJUnit(xml: string, sourceName = 'junit.xml'): RawRun {
   const root = parseXml(xml);
-  const startedAt = new Date();
+  const testsuitesNodes = findAll(root, 'testsuites');
+  const suites = findAll(root, 'testsuite');
+  const timestamps: number[] = [];
+  for (const n of [...testsuitesNodes, ...suites]) {
+    const ts = n.attrs.timestamp ? Date.parse(n.attrs.timestamp) : NaN;
+    if (Number.isFinite(ts)) timestamps.push(ts);
+  }
+  const earliestMs = timestamps.length ? Math.min(...timestamps) : undefined;
+  const startedAt = earliestMs !== undefined ? new Date(earliestMs) : new Date();
   const tests: TestCase[] = [];
-  for (const suite of findAll(root, 'testsuite')) {
+  for (const suite of suites) {
     const suiteName = suite.attrs.name ?? '';
     for (const tc of suite.children.filter((c) => c.name === 'testcase')) {
       const title = tc.attrs.name ?? 'unnamed';
@@ -116,7 +124,27 @@ export function importJUnit(xml: string, sourceName = 'junit.xml'): RawRun {
       });
     }
   }
-  const total = tests.reduce((s, t) => s + t.durationMs, 0);
+  let total: number | undefined;
+  const rootSuitesTime = testsuitesNodes[0]?.attrs.time !== undefined ? parseFloat(testsuitesNodes[0].attrs.time) : NaN;
+  if (Number.isFinite(rootSuitesTime) && rootSuitesTime >= 0) {
+    total = Math.round(rootSuitesTime * 1000);
+  } else if (earliestMs !== undefined) {
+    const ends: number[] = [];
+    for (const s of suites) {
+      const ts = s.attrs.timestamp ? Date.parse(s.attrs.timestamp) : NaN;
+      const t = s.attrs.time !== undefined ? parseFloat(s.attrs.time) : NaN;
+      if (Number.isFinite(ts) && Number.isFinite(t) && t >= 0) {
+        ends.push(ts + Math.round(t * 1000));
+      }
+    }
+    if (ends.length) total = Math.max(...ends) - earliestMs;
+  }
+  if (total === undefined) {
+    const suiteTimes = suites.map((s) => (s.attrs.time !== undefined ? parseFloat(s.attrs.time) : NaN)).filter((t) => Number.isFinite(t) && t >= 0);
+    total = suiteTimes.length === suites.length && suiteTimes.length > 0
+      ? Math.round(suiteTimes.reduce((a, b) => a + b, 0) * 1000)
+      : tests.reduce((s, t) => s + t.durationMs, 0);
+  }
   return {
     schemaVersion: 1,
     run: {

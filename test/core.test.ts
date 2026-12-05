@@ -121,6 +121,34 @@ test('JUnit import maps passed, failed, skipped and flaky', () => {
   assert.equal(parseXml('<a x="1"><b/>t</a>').children[0].attrs.x, '1');
 });
 
+test('importJUnit uses testsuite timestamps and root/suite time for run start and duration', () => {
+  const withRootTime = `
+    <testsuites time="4.25" timestamp="2026-10-01T10:00:00Z">
+      <testsuite name="s1" timestamp="2026-10-01T10:00:01Z" time="2.0">
+        <testcase name="a" time="2.0"/>
+      </testsuite>
+      <testsuite name="s2" timestamp="2026-10-01T10:00:00Z" time="3.5">
+        <testcase name="b" time="3.5"/>
+      </testsuite>
+    </testsuites>`;
+  const r1 = importJUnit(withRootTime);
+  assert.equal(r1.run.startedAt, '2026-10-01T10:00:00.000Z');
+  assert.equal(r1.run.durationMs, 4250);
+
+  const parallelSuites = `
+    <testsuites>
+      <testsuite name="s1" timestamp="2026-10-01T10:00:00Z" time="2.0">
+        <testcase name="a" time="2.0"/>
+      </testsuite>
+      <testsuite name="s2" timestamp="2026-10-01T10:00:01Z" time="2.0">
+        <testcase name="b" time="2.0"/>
+      </testsuite>
+    </testsuites>`;
+  const r2 = importJUnit(parallelSuites);
+  assert.equal(r2.run.startedAt, '2026-10-01T10:00:00.000Z');
+  assert.equal(r2.run.durationMs, 3000);
+});
+
 const aiOpts: AiOptions = { provider: 'anthropic', apiKey: 'k', model: 'test-model', maxClusters: 2, maxChars: 4000, timeoutMs: 2000 };
 
 test('parseInsight accepts JSON wrapped in prose and clamps values', () => {
