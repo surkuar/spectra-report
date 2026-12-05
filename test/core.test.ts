@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { clusterFailures, errorSignature, extractLocator, failureGroups, flakyGroups, normalizeLine, primaryError } from '../src/cluster.js';
 import { flakeRate, annotateWithHistory, boundAiCache, emptyHistory, nextHistory } from '../src/history.js';
 import { redact, redactTest } from '../src/redact.js';
@@ -960,4 +962,21 @@ test('VERSION is the version in package.json', () => {
   const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.equal(VERSION, pkg.version);
   assert.match(VERSION, /^\d+\.\d+\.\d+/);
+});
+
+test('CLI rejects unknown flags and values on boolean flags', () => {
+  const cliPath = fileURLToPath(new URL('../src/cli.js', import.meta.url));
+  const typo = spawnSync(process.execPath, [cliPath, 'generate', '--resutls', 'out/'], { encoding: 'utf8' });
+  assert.equal(typo.status, 1);
+  assert.match(typo.stderr, /Unknown option --resutls/);
+  assert.match(typo.stderr, /did you mean --results\?/);
+  assert.match(typo.stderr, /Usage:/);
+
+  const boolVal = spawnSync(process.execPath, [cliPath, 'generate', '--no-ai=x'], { encoding: 'utf8' });
+  assert.equal(boolVal.status, 1);
+  assert.match(boolVal.stderr, /Option --no-ai does not take a value/);
+
+  const wrongCmdFlag = spawnSync(process.execPath, [cliPath, 'summary', '--results', 'out/'], { encoding: 'utf8' });
+  assert.equal(wrongCmdFlag.status, 1);
+  assert.match(wrongCmdFlag.stderr, /Unknown option --results/);
 });
