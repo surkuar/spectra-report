@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { clusterFailures, errorSignature, extractLocator, normalizeLine } from '../src/cluster.js';
 import { flakeRate, annotateWithHistory, emptyHistory, nextHistory } from '../src/history.js';
 import { redact } from '../src/redact.js';
@@ -277,4 +279,21 @@ test('generate merges shards, copies attachments and writes history', async () =
   }
   const h = JSON.parse(fs.readFileSync(path.join(out, 'history.json'), 'utf8'));
   assert.equal(h.tests['x'][0].status, 'failed');
+});
+
+test('CLI rejects unknown flags and values on boolean flags', () => {
+  const cliPath = fileURLToPath(new URL('../src/cli.js', import.meta.url));
+  const typo = spawnSync(process.execPath, [cliPath, 'generate', '--resutls', 'out/'], { encoding: 'utf8' });
+  assert.equal(typo.status, 1);
+  assert.match(typo.stderr, /Unknown option --resutls/);
+  assert.match(typo.stderr, /did you mean --results\?/);
+  assert.match(typo.stderr, /Usage:/);
+
+  const boolVal = spawnSync(process.execPath, [cliPath, 'generate', '--no-ai=x'], { encoding: 'utf8' });
+  assert.equal(boolVal.status, 1);
+  assert.match(boolVal.stderr, /Option --no-ai does not take a value/);
+
+  const wrongCmdFlag = spawnSync(process.execPath, [cliPath, 'summary', '--results', 'out/'], { encoding: 'utf8' });
+  assert.equal(wrongCmdFlag.status, 1);
+  assert.match(wrongCmdFlag.stderr, /Unknown option --results/);
 });
