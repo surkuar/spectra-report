@@ -25,25 +25,78 @@ AI (optional) is enabled when ANTHROPIC_API_KEY or OPENAI_API_KEY is set.
   SPECTRA_AI_MAX_CLUSTERS=10  SPECTRA_AI_MAX_CHARS=6000  SPECTRA_AI_TIMEOUT_MS=30000
 `;
 
+const ALIAS: Record<string, string> = { r: 'results', j: 'junit', o: 'out', h: 'help', v: 'version' };
+const GLOBAL_BOOLS = new Set(['help', 'version']);
+const CMD_FLAGS: Record<string, { values: Set<string>; bools: Set<string> }> = {
+  generate: {
+    values: new Set(['results', 'junit', 'out', 'history', 'history-out', 'report-url', 'name']),
+    bools: new Set(['no-ai', 'help', 'version']),
+  },
+  summary: {
+    values: new Set(),
+    bools: new Set(['help', 'version']),
+  },
+};
+
+function editDistance(a: string, b: string): number {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => i);
+  for (let j = 1; j <= b.length; j++) {
+    let prev = dp[0];
+    dp[0] = j;
+    for (let i = 1; i <= a.length; i++) {
+      const cur = dp[i];
+      dp[i] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[i], dp[i - 1]);
+      prev = cur;
+    }
+  }
+  return dp[a.length];
+}
+
+function closestFlag(key: string, candidates: Iterable<string>): string | undefined {
+  let best: string | undefined;
+  let bestDist = 3;
+  for (const c of candidates) {
+    const d = editDistance(key, c);
+    if (d <= bestDist) {
+      bestDist = d;
+      best = c;
+    }
+  }
+  return best;
+}
+
+class CliUsageError extends Error {}
+
 function parseArgs(argv: string[]) {
   const out: { cmd?: string; positional: string[]; flags: Record<string, string[]>; bools: Set<string> } = {
     positional: [],
     flags: {},
     bools: new Set(),
   };
-  const alias: Record<string, string> = { r: 'results', j: 'junit', o: 'out', h: 'help', v: 'version' };
-  const booleans = new Set(['no-ai', 'help', 'version']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('-')) {
-      let [key, val] = a.replace(/^--?/, '').split('=', 2);
-      key = alias[key] ?? key;
-      if (booleans.has(key)) {
+      const rawName = a.split('=', 2)[0];
+      const eqIdx = a.indexOf('=');
+      const rawKey = rawName.replace(/^--?/, '');
+      let val = eqIdx >= 0 ? a.slice(eqIdx + 1) : undefined;
+      const key = ALIAS[rawKey] ?? rawKey;
+      const spec = out.cmd ? CMD_FLAGS[out.cmd] : undefined;
+      const knownBools = spec ? spec.bools : new Set([...GLOBAL_BOOLS, ...CMD_FLAGS.generate.bools]);
+      const knownValues = spec ? spec.values : CMD_FLAGS.generate.values;
+      if (knownBools.has(key)) {
+        if (val !== undefined) throw new CliUsageError(`Option --${key} does not take a value`);
         out.bools.add(key);
         continue;
       }
+      if (!knownValues.has(key)) {
+        const allKnown = [...knownValues, ...knownBools];
+        const suggestion = closestFlag(key, allKnown);
+        const hint = suggestion ? ` (did you mean --${suggestion}?)` : '';
+        throw new CliUsageError(`Unknown option ${rawName}${hint}`);
+      }
       if (val === undefined) val = argv[++i];
-      if (val === undefined) throw new Error(`Missing value for --${key}`);
+      if (val === undefined) throw new CliUsageError(`Missing value for --${key}`);
       (out.flags[key] ??= []).push(val);
     } else if (!out.cmd) out.cmd = a;
     else out.positional.push(a);
@@ -108,7 +161,11 @@ async function main(): Promise<number> {
 main().then(
   (code) => process.exit(code),
   (err) => {
-    console.error(`spectra: ${err?.message ?? err}`);
+    if (err instanceof CliUsageError) {
+      console.error(`${err.message}\n\n${HELP}`);
+    } else {
+      console.error(`spectra: ${err?.message ?? err}`);
+    }
     process.exit(1);
   },
 );
