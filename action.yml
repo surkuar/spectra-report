@@ -77,6 +77,12 @@ outputs:
   flaky:
     value: ${{ steps.generate.outputs.flaky }}
     description: 'Flaky tests (passed on retry).'
+  skipped:
+    value: ${{ steps.generate.outputs.skipped }}
+    description: 'Skipped tests.'
+  failure-groups:
+    value: ${{ steps.generate.outputs.failure-groups }}
+    description: 'Number of failure groups.'
   pass-rate:
     value: ${{ steps.generate.outputs.pass-rate }}
     description: 'Pass rate in percent.'

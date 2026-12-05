@@ -185,7 +185,7 @@ AI text is always labelled as a hint with a confidence score. Treat it as a star
 | `fail-on-failure` | `false` | Fail the step when tests failed |
 | AI inputs | none | See the AI table above |
 
-**Outputs:** `report-url`, `total`, `passed`, `failed`, `flaky`, `pass-rate`.
+**Outputs:** `report-url`, `total`, `passed`, `failed`, `flaky`, `skipped`, `failure-groups`, `pass-rate`.
 
 **Forked PRs** get a read-only token, so Spectra skips publishing and commenting there and still writes the job summary.
 
