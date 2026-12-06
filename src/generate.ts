@@ -6,6 +6,7 @@ import { clusterFailures } from './cluster.js';
 import { annotateWithHistory, loadHistory, nextHistory } from './history.js';
 import { aiOptionsFromEnv, explainClusters, type AiOptions, type FetchLike } from './ai.js';
 import { importJUnit } from './importers/junit.js';
+import { redactTest } from './redact.js';
 import { renderSummary } from './summary.js';
 import { computeStats, VERSION } from './util.js';
 
@@ -25,6 +26,11 @@ export interface GenerateOptions {
   runName?: string;
   /** AI options; `false` disables AI; undefined = read from environment. */
   ai?: AiOptions | false;
+  /**
+   * Mask secrets in error messages, logs, step titles and inline text attachments before
+   * they are written to the report. Default: on, unless SPECTRA_REDACT=off.
+   */
+  redact?: boolean;
   fetchImpl?: FetchLike;
   log?: (msg: string) => void;
 }
@@ -78,6 +84,11 @@ export function safeJson(value: unknown): string {
     .replace(/\u2029/g, '\\u2029');
 }
 
+function redactFromEnv(env: NodeJS.ProcessEnv = process.env): boolean {
+  const v = env.SPECTRA_REDACT?.trim().toLowerCase();
+  return !(v === 'off' || v === 'false' || v === '0');
+}
+
 export async function generate(opts: GenerateOptions): Promise<GenerateResult> {
   const log = opts.log ?? ((m: string) => console.error(m));
   const raws: RawRun[] = [];
@@ -100,6 +111,13 @@ export async function generate(opts: GenerateOptions): Promise<GenerateResult> {
   if (opts.runName) run.name = opts.runName;
   // Attachment paths are relative to results dir; in the report they live under data/.
   for (const t of tests) for (const a of t.attempts) for (const att of a.attachments) if (att.path && !att.path.startsWith('data/')) att.path = `data/${att.path}`;
+
+  // Before clustering, so the summary, the AI prompt and the report all see masked text.
+  if (opts.redact ?? redactFromEnv()) {
+    let masked = 0;
+    for (const t of tests) masked += redactTest(t);
+    if (masked) log(`spectra: masked secrets in ${masked} field(s) of the report`);
+  } else log('spectra: redaction is off; the report contains test output as it is');
 
   const history = loadHistory(opts.historyFile);
   annotateWithHistory(tests, history);

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { CiInfo, Stats, TestCase } from './types.js';
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
 
 export function sha1(input: string | Buffer): string {
   return createHash('sha1').update(input).digest('hex');

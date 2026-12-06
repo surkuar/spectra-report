@@ -57,6 +57,9 @@ inputs:
   ai-max-groups:
     description: 'Maximum AI calls per run (one per new failure group).'
     default: '10'
+  redact:
+    description: 'Mask secrets (tokens, keys, passwords, emails) in error messages, logs and text attachments before the report is written. Screenshots, videos and traces cannot be masked.'
+    default: 'true'
   fail-on-failure:
     description: 'Fail this step when any test failed.'
     default: 'false'
@@ -155,6 +158,7 @@ runs:
         SPECTRA_AI_MODEL: ${{ inputs.ai-model }}
         SPECTRA_AI_BASE_URL: ${{ inputs.ai-base-url }}
         SPECTRA_AI_MAX_CLUSTERS: ${{ inputs.ai-max-groups }}
+        SPECTRA_REDACT: ${{ inputs.redact == 'false' && 'off' || '' }}
       run: |
         args=(generate -o "$REPORT_DIR" --history "$HISTORY" --history-out "$REPORT_DIR/history.json")
         found=0

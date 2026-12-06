@@ -1,6 +1,6 @@
 {
   "name": "spectra-report",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "AI-assisted test reports for Playwright: failures grouped by root cause, published to GitHub Pages with a PR comment.",
   "license": "MIT",
   "author": "Suresh Babu (https://github.com/surkuar)",
@@ -49,7 +49,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node scripts/test.mjs",
-    "demo": "npm run build && node scripts/demo.mjs"
+    "demo": "npm run build && node scripts/demo.mjs",
+    "prepublishOnly": "npm test"
   },
   "peerDependencies": {
     "@playwright/test": ">=1.42"

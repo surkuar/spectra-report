@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { clusterFailures, errorSignature, extractLocator, normalizeLine } from '../src/cluster.js';
 import { flakeRate, annotateWithHistory, emptyHistory, nextHistory } from '../src/history.js';
-import { redact } from '../src/redact.js';
+import { redact, redactTest } from '../src/redact.js';
 import { importJUnit, parseXml } from '../src/importers/junit.js';
 import { aiOptionsFromEnv, buildPrompt, explainClusters, parseInsight, type AiOptions, type FetchLike } from '../src/ai.js';
 import { renderSummary, COMMENT_MARKER } from '../src/summary.js';
@@ -326,4 +326,66 @@ test('generate merges shards, copies attachments and writes history', async () =
   }
   const h = JSON.parse(fs.readFileSync(path.join(out, 'history.json'), 'utf8'));
   assert.equal(h.tests['x'][0].status, 'failed');
+});
+
+// Secrets in every text field a published report contains. Built at runtime so the
+// literals don't look like real keys to secret scanners.
+const SECRET = 'ghp_' + 'A'.repeat(36);
+function leakyTest(): TestCase {
+  const t = tc('leak', 'failed', `Error: request failed with authorization: Bearer ${SECRET}`);
+  const a = t.attempts[0];
+  a.errors[0].stack = `at fetch (https://user:hunter2pw@api.example.com/x)\n token ${SECRET}`;
+  a.errors[0].snippet = `const key = "${SECRET}";`;
+  a.steps = [{ title: `Navigate to "https://user:hunter2pw@app.example.com/"`, durationMs: 1, steps: [{ title: 'inner', durationMs: 1, error: `password=hunter2pw rejected`, steps: [] }] }];
+  a.stdout = [`env dump: GITHUB_TOKEN=${SECRET}\n`];
+  a.stderr = [`warn: api_key=sk-${'b'.repeat(30)}\n`];
+  a.attachments = [{ name: 'response', contentType: 'application/json', body: `{"access_token": "${SECRET}"}` }];
+  t.annotations = [{ type: 'issue', description: `see https://bob:hunter2pw@tracker.example.com/1` }];
+  return t;
+}
+
+test('redactTest masks secrets in every text field and counts them', () => {
+  const t = leakyTest();
+  const n = redactTest(t);
+  const json = JSON.stringify(t);
+  assert.ok(!json.includes(SECRET), 'token still present');
+  assert.ok(!json.includes('hunter2pw'), 'password still present');
+  assert.ok(!json.includes('sk-bbbb'), 'API key still present');
+  assert.equal(n, 9); // message, stack, snippet, step title, step error, stdout, stderr, attachment, annotation
+  // Ids and titles are untouched, so history keeps matching.
+  assert.equal(t.id, 'leak');
+  assert.deepEqual(t.titlePath, ['suite', 'test leak']);
+  assert.equal(redactTest(t), 0);
+});
+
+test('generate redacts the report and summary by default; redact:false and SPECTRA_REDACT=off keep text', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spectra-redact-'));
+  const dir = path.join(tmp, 'results');
+  fs.mkdirSync(dir, { recursive: true });
+  const raw: RawRun = { schemaVersion: 1, run: { id: 'run-r', startedAt: new Date().toISOString(), durationMs: 1, framework: 'playwright' }, tests: [leakyTest()] };
+  fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(raw));
+  const files = (out: string) => ['data/report.json', 'data/report.js', 'summary.md'].map((f) => fs.readFileSync(path.join(out, f), 'utf8')).join('\n');
+  const logs: string[] = [];
+
+  const on = path.join(tmp, 'on');
+  await generate({ resultsDirs: [dir], outDir: on, ai: false, log: (m) => logs.push(m) });
+  assert.ok(!files(on).includes(SECRET));
+  assert.ok(!files(on).includes('hunter2pw'));
+  assert.ok(logs.some((m) => /masked secrets in 9 field/.test(m)));
+
+  const off = path.join(tmp, 'off');
+  await generate({ resultsDirs: [dir], outDir: off, ai: false, redact: false, log: (m) => logs.push(m) });
+  assert.ok(files(off).includes(SECRET));
+  assert.ok(logs.some((m) => /redaction is off/.test(m)));
+
+  const prev = process.env.SPECTRA_REDACT;
+  process.env.SPECTRA_REDACT = 'OFF';
+  try {
+    const envOff = path.join(tmp, 'env-off');
+    await generate({ resultsDirs: [dir], outDir: envOff, ai: false, log: () => {} });
+    assert.ok(files(envOff).includes(SECRET));
+  } finally {
+    if (prev === undefined) delete process.env.SPECTRA_REDACT;
+    else process.env.SPECTRA_REDACT = prev;
+  }
 });

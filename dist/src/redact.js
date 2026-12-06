@@ -1,4 +1,3 @@
-/** Masks secrets before any text leaves the runner. */
 const DEFAULT_PATTERNS = [
     [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, '<PRIVATE_KEY>'],
     [/\b(authorization|proxy-authorization)\s*[:=]\s*["']?[^\s"',}]+(\s+[^\s"',}]+)?/gi, '$1: <REDACTED>'],
@@ -21,4 +20,44 @@ export function redact(text, extra = []) {
     for (const re of extra)
         out = out.replace(re, '<REDACTED>');
     return out;
+}
+/**
+ * Masks secrets in the text of a test result before it is written into a report that
+ * may be published (GitHub Pages is public even for private repos). Covers error
+ * messages, stacks, snippets, step titles and errors, stdout/stderr, inline text
+ * attachments and annotations. Binary attachments (screenshots, videos, traces) cannot
+ * be redacted. Titles and file paths are left alone: test ids are built from them.
+ * Returns how many fields changed.
+ */
+export function redactTest(test, extra = []) {
+    let changed = 0;
+    const r = (s) => {
+        const out = redact(s, extra);
+        if (out !== s)
+            changed++;
+        return out;
+    };
+    const opt = (s) => (s === undefined ? s : r(s));
+    const steps = (list) => {
+        for (const st of list) {
+            st.title = r(st.title);
+            st.error = opt(st.error);
+            steps(st.steps ?? []);
+        }
+    };
+    for (const a of test.annotations ?? [])
+        a.description = opt(a.description);
+    for (const at of test.attempts ?? []) {
+        for (const e of at.errors ?? []) {
+            e.message = r(e.message);
+            e.stack = opt(e.stack);
+            e.snippet = opt(e.snippet);
+        }
+        steps(at.steps ?? []);
+        at.stdout = (at.stdout ?? []).map(r);
+        at.stderr = (at.stderr ?? []).map(r);
+        for (const att of at.attachments ?? [])
+            att.body = opt(att.body);
+    }
+    return changed;
 }

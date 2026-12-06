@@ -92,7 +92,25 @@ Reports are published at:
 | A specific run | `https://<owner>.github.io/<repo>/<branch>/<run-number>/` |
 | All branches | `https://<owner>.github.io/<repo>/` |
 
-> ⚠️ On a **public** repo the Pages site is public, and that includes screenshots and traces. If your tests touch real customer data, set `publish: false` and upload `spectra-report/` as a workflow artifact instead.
+> ⚠️ **A GitHub Pages site is public, even when the repository is private** (unless your organization uses GitHub Enterprise Cloud with Pages access control). Anyone with the URL can read the reports, including screenshots, videos and traces. Spectra masks secrets in error messages, logs and text attachments (see [Redaction](#redaction)), but it cannot mask images, videos or traces. For a private repo, or tests that touch real customer data, set `publish: false` and upload `spectra-report/` as a workflow artifact instead:
+>
+> ```yaml
+>       - uses: surkuar/spectra-report@v0
+>         with:
+>           publish: false
+>       - uses: actions/upload-artifact@v4
+>         with:
+>           name: spectra-report
+>           path: spectra-report
+> ```
+
+### Redaction
+
+Before the report is written, Spectra masks secrets in error messages, stacks, code snippets, step titles and errors, stdout/stderr, inline text attachments and annotations: bearer tokens, `Authorization` headers, Anthropic, OpenAI, GitHub, AWS and Slack keys, JWTs, passwords in URLs and `key=value`, private keys and email addresses. The same text is what the PR comment, the job summary and the AI prompt see.
+
+It cannot mask **screenshots, videos or traces**, and it only knows common secret formats: a value typed with `fill()` shows up in a step title as it is. Keep real credentials out of test output, and rotate any secret that has appeared in a published report (old runs stay in the history of the `gh-pages` branch).
+
+To turn masking off, use `redact: false` (Action), `--no-redact` (CLI) or `SPECTRA_REDACT=off`.
 
 ---
 
@@ -122,6 +140,7 @@ spectra generate [options]
       --report-url <url>   Public URL, used for links in the summary
       --name <text>        Run name shown in the header
       --no-ai              Disable AI even if a key is set
+      --no-redact          Keep secrets in the report as they are
 
 spectra summary <reportDir> Print the markdown summary
 ```
@@ -181,6 +200,7 @@ AI text is always labelled as a hint with a confidence score. Treat it as a star
 | `keep-runs` | `20` | Run folders kept per branch |
 | `comment-on-pr` | `true` | Sticky PR comment |
 | `job-summary` | `true` | Summary on the Actions run page |
+| `redact` | `true` | Mask secrets in the report (see [Redaction](#redaction)) |
 | `github-token` | `github.token` | Needs `contents: write`, `pull-requests: write` |
 | `fail-on-failure` | `false` | Fail the step when tests failed |
 | AI inputs | none | See the AI table above |

@@ -16,6 +16,11 @@ export interface GenerateOptions {
     runName?: string;
     /** AI options; `false` disables AI; undefined = read from environment. */
     ai?: AiOptions | false;
+    /**
+     * Mask secrets in error messages, logs, step titles and inline text attachments before
+     * they are written to the report. Default: on, unless SPECTRA_REDACT=off.
+     */
+    redact?: boolean;
     fetchImpl?: FetchLike;
     log?: (msg: string) => void;
 }

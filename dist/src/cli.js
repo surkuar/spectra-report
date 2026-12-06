@@ -18,6 +18,7 @@ generate options:
       --report-url <url>   Public URL of this report, used in summary links
       --name <text>        Run name shown in the report
       --no-ai              Disable AI analysis even if an API key is set
+      --no-redact          Keep secrets in the report as they are (default: masked; also SPECTRA_REDACT=off)
 
 AI (optional) is enabled when ANTHROPIC_API_KEY or OPENAI_API_KEY is set.
   SPECTRA_AI_PROVIDER=anthropic|openai  SPECTRA_AI_MODEL=<model>  SPECTRA_AI_BASE_URL=<url>
@@ -30,7 +31,7 @@ function parseArgs(argv) {
         bools: new Set(),
     };
     const alias = { r: 'results', j: 'junit', o: 'out', h: 'help', v: 'version' };
-    const booleans = new Set(['no-ai', 'help', 'version']);
+    const booleans = new Set(['no-ai', 'no-redact', 'help', 'version']);
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         if (a.startsWith('-')) {
@@ -81,6 +82,7 @@ async function main() {
             reportUrl: args.flags['report-url']?.[0],
             runName: args.flags.name?.[0],
             ai: args.bools.has('no-ai') ? false : undefined,
+            redact: args.bools.has('no-redact') ? false : undefined,
         });
         const s = report.stats;
         console.error(`spectra: ${s.total} tests, ${s.passed} passed, ${s.failed} failed, ${s.flaky} flaky, ${s.skipped} skipped, ` +
