@@ -212,6 +212,9 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
   var byId = {}; tests.forEach(function (t) { byId[t.id] = t; });
   var clusters = R.clusters || [];
   var clusterById = {}; clusters.forEach(function (c) { clusterById[c.id] = c; });
+  // Reports before 0.3 have no failed/flaky counts on a group: every group was a failure group.
+  var failGroups = clusters.filter(function (c) { return (c.failed == null ? c.testIds.length : c.failed) > 0; });
+  var flakyGroups = clusters.filter(function (c) { return c.failed === 0; });
   var stats = R.stats;
   var projects = Array.from(new Set(tests.map(function (t) { return t.project; }).filter(Boolean))).sort();
   var LABEL = { passed: 'Passed', failed: 'Failed', flaky: 'Flaky', skipped: 'Skipped' };
@@ -266,7 +269,7 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
     var nav = document.getElementById('tabs'); nav.textContent = '';
     var tabs = [
       ['overview', 'Overview', null, ''],
-      ['groups', 'Failure groups', clusters.length, clusters.length ? 'fail' : ''],
+      ['groups', 'Failure groups', failGroups.length, failGroups.length ? 'fail' : ''],
       ['tests', 'Tests', tests.length, ''],
       ['flaky', 'Flaky', flakyList.length, flakyList.length ? 'flaky' : '']
     ];
@@ -283,7 +286,7 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
     var path = qi >= 0 ? raw.slice(0, qi) : raw;
     var q = new URLSearchParams(qi >= 0 ? raw.slice(qi + 1) : '');
     var parts = path.split('/');
-    var name = parts[0] || (clusters.length ? 'groups' : 'overview');
+    var name = parts[0] || (failGroups.length ? 'groups' : 'overview');
     return { name: name, arg: parts[1] ? decodeURIComponent(parts[1]) : '', q: q };
   }
   function go(hash) { location.hash = hash; }
@@ -303,7 +306,7 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
   function tile(k, v, cls, href) { return h(href ? 'a' : 'div', { class: 'panel tile ' + (cls || ''), href: href }, h('div', { class: 'k', text: k }), h('div', { class: 'v', text: v })); }
   function viewOverview() {
     var newFails = tests.filter(function (t) { return t.isNewFailure; }).length;
-    app.appendChild(h('h1', { text: stats.failed ? stats.failed + ' failing ' + (stats.failed === 1 ? 'test' : 'tests') + ' in ' + clusters.length + ' ' + (clusters.length === 1 ? 'group' : 'groups') : 'All tests passed' }));
+    app.appendChild(h('h1', { text: stats.failed ? stats.failed + ' failing ' + (stats.failed === 1 ? 'test' : 'tests') + ' in ' + failGroups.length + ' ' + (failGroups.length === 1 ? 'group' : 'groups') : 'All tests passed' }));
     app.appendChild(h('p', { class: 'sub', text: stats.total + ' tests · ' + pct(passRate(stats)) + ' pass rate · ' + dur(R.run.durationMs) + (R.run.frameworkVersion ? ' · ' + R.run.framework + ' ' + R.run.frameworkVersion : '') }));
     app.appendChild(h('div', { class: 'grid tiles' },
       tile('Pass rate', pct(passRate(stats)), stats.failed ? '' : 'pass'),
@@ -366,28 +369,39 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
     return h('div', { class: 'ai-off' }, 'AI hints are off. Set ', h('code', { text: 'ANTHROPIC_API_KEY' }), ' or ', h('code', { text: 'OPENAI_API_KEY' }), ' in CI to get a likely cause and fix for each group.');
   }
   function viewGroups() {
-    if (!clusters.length) { app.appendChild(h('div', { class: 'panel empty' }, h('h2', { text: 'No failures 🎉' }), h('p', { text: stats.flaky ? stats.flaky + ' test(s) were flaky; see the Flaky tab.' : 'Every test passed.' }))); return; }
-    app.appendChild(h('h1', { text: stats.failed + ' failures share ' + clusters.length + ' root ' + (clusters.length === 1 ? 'cause' : 'causes') }));
-    app.appendChild(h('p', { class: 'sub', text: 'Failures are grouped by error signature and ranked by tests affected. Fix the top group first.' }));
-    clusters.forEach(function (c, i) {
+    if (!failGroups.length) {
+      app.appendChild(h('div', { class: 'panel empty' }, h('h2', { text: 'No failures 🎉' }), h('p', { text: stats.flaky ? stats.flaky + ' test(s) were flaky' + (flakyGroups.length ? '; their likely causes are below.' : '; see the Flaky tab.') : 'Every test passed.' })));
+    } else {
+      app.appendChild(h('h1', { text: stats.failed + ' failures share ' + failGroups.length + ' root ' + (failGroups.length === 1 ? 'cause' : 'causes') }));
+      app.appendChild(h('p', { class: 'sub', text: 'Failures are grouped by error signature and ranked by tests affected. Fix the top group first.' }));
+      failGroups.forEach(function (c, i) { app.appendChild(groupCard(c, i)); });
+    }
+    if (flakyGroups.length) {
+      app.appendChild(h('h2', { id: 'flaky-groups', style: 'margin-top:28px', text: 'Flaky groups (' + flakyGroups.length + '): passed on retry' }));
+      app.appendChild(h('p', { class: 'sub', text: 'Grouped by the error of the failed attempt. Intermittent failures often point at a race in the app, not only in the test.' }));
+      flakyGroups.forEach(function (c, i) { app.appendChild(groupCard(c, i)); });
+    }
+  }
+  function groupCard(c, i) {
       var list = c.testIds.map(function (id) { return byId[id]; }).filter(Boolean);
       var projs = Array.from(new Set(list.map(function (t) { return t.project; }).filter(Boolean)));
-      app.appendChild(h('section', { class: 'panel group', id: c.id },
+      var nFailed = c.failed == null ? list.length : c.failed, nFlaky = c.flaky || 0;
+      return h('section', { class: 'panel group', id: c.id },
         h('div', { class: 'group-head' },
           h('div', { class: 'group-rank', text: i + 1 }),
           h('div', { style: 'flex:1;min-width:0' },
             h('div', { class: 'group-title', text: c.title }),
             h('div', { class: 'group-sig mono', text: c.signature }),
             h('div', { class: 'badges' },
-              h('span', { class: 'pill failed', text: list.length + ' ' + (list.length === 1 ? 'test' : 'tests') }),
-              c.newFailures ? h('span', { class: 'pill new', text: c.newFailures + ' new' }) : h('span', { class: 'pill neutral', text: 'recurring' }),
+              nFailed ? h('span', { class: 'pill failed', text: nFailed + ' failed' }) : null,
+              nFlaky ? h('span', { class: 'pill flaky', text: nFlaky + ' flaky' }) : null,
+              c.newFailures ? h('span', { class: 'pill new', text: c.newFailures + ' new' }) : nFailed ? h('span', { class: 'pill neutral', text: 'recurring' }) : null,
               projs.map(function (p) { return h('span', { class: 'pill neutral', text: p }); }))),
           h('a', { class: 'btn', href: '#/test/' + list[0].id, text: 'Open first test →' })),
         aiBlock(c),
         h('details', { class: 'more' }, h('summary', { text: 'Error and affected tests' }),
           h('div', { style: 'padding:0 16px 14px' }, errorPre(c.sampleError), h('div', { style: 'height:10px' }), testTable(list, false)))
-      ));
-    });
+      );
   }
 
   // ---------- test list ----------
@@ -445,14 +459,17 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
     var quarantine = flakyList.filter(function (t) { return (t.flakeRate || 0) >= 0.2 || t.status === 'flaky'; }).map(function (t) { return '# ' + t.file + (t.line ? ':' + t.line : '') + '\n' + full(t); }).join('\n');
     app.appendChild(h('div', { class: 'toolbar' }, h('button', { class: 'btn', type: 'button', onclick: function () { copy(quarantine); }, text: 'Copy quarantine list' })));
     var rows = flakyList.map(function (t) {
+      var c = t.clusterId ? clusterById[t.clusterId] : null;
+      var cause = c ? ((c.ai && c.ai.summary) || c.title) : '';
       return h('tr', { class: 'row', onclick: function () { go('#/test/' + t.id); } },
         h('td', null, h('div', { class: 'ttitle', text: t.title }), h('div', { class: 'tpath', text: t.file })),
         h('td', { class: 'tpath', text: t.project || '' }),
+        h('td', { class: 'tpath', style: 'max-width:360px' }, c ? h('a', { href: '#/groups', onclick: function (e) { e.stopPropagation(); }, text: cause }) : ''),
         h('td', null, strip(t)),
         h('td', { class: 'num', style: 'font-weight:600;color:var(--flaky)', text: Math.round((t.flakeRate || 0) * 100) + '%' }),
         h('td', null, pill(t.status)));
     });
-    app.appendChild(h('div', { class: 'panel' }, h('table', null, h('thead', null, h('tr', null, h('th', { text: 'Test' }), h('th', { text: 'Project' }), h('th', { text: 'History' }), h('th', { class: 'num', text: 'Flake rate' }), h('th', { text: 'This run' }))), h('tbody', null, rows))));
+    app.appendChild(h('div', { class: 'panel' }, h('table', null, h('thead', null, h('tr', null, h('th', { text: 'Test' }), h('th', { text: 'Project' }), h('th', { text: 'Likely cause' }), h('th', { text: 'History' }), h('th', { class: 'num', text: 'Flake rate' }), h('th', { text: 'This run' }))), h('tbody', null, rows))));
   }
 
   // ---------- test detail ----------
