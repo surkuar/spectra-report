@@ -14,7 +14,8 @@ Spectra groups failures by root cause, adds an AI hint with the likely cause and
 - 🔁 **Flaky detection.** Flake rate per test, plus a copyable quarantine list.
 - 💬 **Meets developers on the PR.** A sticky PR comment and a summary on the Actions run page, both linking to the full report.
 - 📦 **Zero infrastructure.** One static HTML page, with no server, database or CDN. It opens from GitHub Pages, a CI artifact or your disk.
-- 🌗 **Dark mode, keyboard navigation, deep links** for every filter and test.
+- 🌗 **Light/dark switch, keyboard navigation, deep links** for every filter and test.
+- 📤 **Export** tests and failure groups (with AI hints) to CSV, or the page or full report to PDF.
 
 ![Failure groups with AI hints](docs/failure-groups.png)
 
