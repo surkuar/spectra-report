@@ -213,6 +213,47 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 8px); background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 10px; font-size: 13px; font-weight: 550; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; box-shadow: var(--shadow-hover); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* ---------- export menu ---------- */
+.export { position: relative; }
+.export > summary { list-style: none; box-shadow: var(--shadow); padding: 7px 12px; border-radius: 999px; }
+.export > summary::-webkit-details-marker { display: none; }
+.export[open] > summary { border-color: var(--accent); }
+.export .menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: 270px; padding: 6px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-hover); }
+.export .menu-h { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); padding: 8px 10px 4px; }
+.export .menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+.export .menu button:hover, .export .menu button:focus-visible { background: var(--accent-soft); outline: none; }
+.export .menu button b { font-weight: 600; font-size: 13px; }
+.export .menu button span { font-size: 12px; color: var(--muted); }
+.print-title { display: none; }
+.print-break { height: 24px; }
+
+/* ---------- print / PDF: always light, no controls, everything expanded ---------- */
+@media print {
+  :root, :root[data-theme="dark"] {
+    color-scheme: light;
+    --bg: #fff; --bg-grad: none; --panel: #fff; --panel-2: #f3f4f8; --panel-3: #eceef4; --border: #d9dce4; --border-strong: #c5cad6;
+    --text: #111; --muted: #4a4f5c; --faint: #6b7080; --accent: #4334d6; --accent-2: #2f6fd6; --accent-soft: #f0eeff; --accent-ink: #fff; --on-fail: #fff;
+    --pass: #0f7a40; --pass-soft: #e5f6ec; --fail: #c01f1f; --fail-soft: #fdeceb; --flaky: #a3560a; --flaky-soft: #fff2df; --skip: #6b7280; --skip-soft: #eef0f3;
+    --code-bg: #f6f7fb; --exp: #0f7a40; --rcv: #c01f1f; --shadow: none; --shadow-hover: none;
+  }
+  @page { margin: 14mm 12mm; }
+  html, body { background: #fff !important; font-size: 11.5px; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  header.top { position: static; background: #fff; backdrop-filter: none; border-bottom: 2px solid #111; }
+  .bar { padding: 0 0 8px; }
+  nav.tabs, .spacer, .export, .theme-switch, .toolbar, .foot, .toast, .btn, .attempts, .group-head > a { display: none !important; }
+  .runmeta > * { background: none; border: 0; padding: 0 10px 0 0; }
+  main { max-width: none; padding: 12px 0 0; }
+  .print-title { display: block; font-size: 18px; font-weight: 750; margin: 18px 0 8px; break-after: avoid; }
+  .print-break { break-before: page; height: 0; }
+  .panel, .tile, .group, .ai-box, .att, tr { break-inside: avoid; }
+  h1, h2 { break-after: avoid; }
+  a.tile:hover, .group:hover { transform: none; }
+  details.more > summary { display: none; }
+  pre.err { max-height: none; overflow: visible; }
+  table { font-size: 10.5px; }
+  th { position: static; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 </style>
 </head>
@@ -225,6 +266,17 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
     </a>
     <div class="runmeta" id="runmeta"></div>
     <div class="spacer"></div>
+    <details class="export" id="export">
+      <summary class="btn"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 11.5v1.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1.5"/></svg>Export</summary>
+      <div class="menu" role="menu">
+        <div class="menu-h">CSV (opens in Excel or Sheets)</div>
+        <button type="button" role="menuitem" data-export="tests-csv"><b>Tests</b><span id="export-tests-note">all tests</span></button>
+        <button type="button" role="menuitem" data-export="groups-csv"><b>Failure groups</b><span>with AI hints</span></button>
+        <div class="menu-h">PDF (your browser's Save as PDF)</div>
+        <button type="button" role="menuitem" data-export="page-pdf"><b>This page</b><span>as shown</span></button>
+        <button type="button" role="menuitem" data-export="report-pdf"><b>Full report</b><span>summary, groups and flaky tests</span></button>
+      </div>
+    </details>
     <button class="theme-switch" id="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode" title="Switch theme (t)">
       <span id="theme-label">Light</span>
       <span class="track" aria-hidden="true">
@@ -390,9 +442,10 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
   function render() {
     var route = parseRoute();
     renderTabs(route);
+    updateExportNote();
     app.textContent = '';
     currentRows = []; selIndex = -1;
-    var view = { overview: viewOverview, groups: viewGroups, tests: viewTests, test: viewTest, flaky: viewFlaky }[route.name] || viewOverview;
+    var view = { overview: viewOverview, groups: viewGroups, tests: viewTests, test: viewTest, flaky: viewFlaky, print: viewPrint }[route.name] || viewOverview;
     view(route);
     app.appendChild(h('div', { class: 'foot' }, (R.generator || 'Spectra Report') + ' · generated ' + when(R.generatedAt) + ' · ', h('span', { class: 'kbd', text: '/' }), ' search ', h('span', { class: 'kbd', text: 'j' }), h('span', { class: 'kbd', text: 'k' }), ' move ', h('span', { class: 'kbd', text: 'Esc' }), ' back ', h('span', { class: 'kbd', text: 't' }), ' theme'));
   }
@@ -533,6 +586,23 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
     });
     return h('div', { style: 'overflow-x:auto' }, h('table', null, h('thead', null, h('tr', null, h('th', { text: 'Status' }), h('th', { text: 'Test' }), h('th', { text: 'Project' }), h('th', { text: 'History' }), h('th', { class: 'num', text: 'Duration' }))), h('tbody', null, rows)));
   }
+  // The Tests tab's filters and sort, shared with the CSV export so both always show the same list.
+  function filterTests(q) {
+    var status = q.get('status') || '', needle = (q.get('q') || '').toLowerCase(), project = q.get('project') || '', sort = q.get('sort') || 'status', onlyNew = q.get('new') === '1';
+    var order = { failed: 0, flaky: 1, passed: 2, skipped: 3 };
+    return tests.filter(function (t) {
+      if (status && t.status !== status) return false;
+      if (project && t.project !== project) return false;
+      if (onlyNew && !t.isNewFailure) return false;
+      if (needle) { var hay = (full(t) + ' ' + t.file + ' ' + (t.tags || []).join(' ') + ' ' + (t.project || '')).toLowerCase(); if (hay.indexOf(needle) < 0) return false; }
+      return true;
+    }).sort(function (a, b) {
+      if (sort === 'duration') return b.durationMs - a.durationMs;
+      if (sort === 'flake') return (b.flakeRate || 0) - (a.flakeRate || 0);
+      if (sort === 'name') return full(a).localeCompare(full(b));
+      return order[a.status] - order[b.status] || (b.isNewFailure ? 1 : 0) - (a.isNewFailure ? 1 : 0) || full(a).localeCompare(full(b));
+    });
+  }
   function viewTests(route) {
     var q = route.q;
     var status = q.get('status') || '', text = q.get('q') || '', project = q.get('project') || '', sort = q.get('sort') || 'status', onlyNew = q.get('new') === '1';
@@ -548,20 +618,7 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
       [['status', 'Sort: failures first'], ['duration', 'Sort: slowest'], ['flake', 'Sort: flakiest'], ['name', 'Sort: name']].map(function (o) { return h('option', { value: o[0], selected: sort === o[0], text: o[1] }); }));
     app.appendChild(h('div', { class: 'toolbar' }, input, projSel, sortSel));
     app.appendChild(h('div', { class: 'toolbar' }, chips, onlyNew ? h('button', { class: 'chip on', type: 'button', onclick: function () { setQ('new', ''); }, text: 'New failures only ✕' }) : null));
-    var needle = text.toLowerCase();
-    var order = { failed: 0, flaky: 1, passed: 2, skipped: 3 };
-    var list = tests.filter(function (t) {
-      if (status && t.status !== status) return false;
-      if (project && t.project !== project) return false;
-      if (onlyNew && !t.isNewFailure) return false;
-      if (needle) { var hay = (full(t) + ' ' + t.file + ' ' + (t.tags || []).join(' ') + ' ' + (t.project || '')).toLowerCase(); if (hay.indexOf(needle) < 0) return false; }
-      return true;
-    }).sort(function (a, b) {
-      if (sort === 'duration') return b.durationMs - a.durationMs;
-      if (sort === 'flake') return (b.flakeRate || 0) - (a.flakeRate || 0);
-      if (sort === 'name') return full(a).localeCompare(full(b));
-      return order[a.status] - order[b.status] || (b.isNewFailure ? 1 : 0) - (a.isNewFailure ? 1 : 0) || full(a).localeCompare(full(b));
-    });
+    var list = filterTests(q);
     app.appendChild(h('div', { class: 'panel' }, testTable(list, true)));
   }
 
@@ -674,12 +731,88 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
     if (out || err) app.appendChild(h('div', { class: 'section' }, h('h2', { text: 'Console output' }), out ? h('pre', { class: 'err', text: out }) : null, err ? h('pre', { class: 'err', style: 'margin-top:8px;color:var(--fail)', text: err }) : null));
   }
 
+  // ---------- export: CSV and PDF ----------
+  // A cell that starts with = + - @ (or a tab or CR) would run as a formula in Excel or Sheets;
+  // test titles and errors come from CI output, so such cells get a leading apostrophe.
+  function csvCell(v) {
+    var str = v == null ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
+    return '"' + str.replace(/"/g, '""') + '"';
+  }
+  function toCsv(header, rows) { return [header].concat(rows).map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n'; }
+  function slug() { return String(R.run.name || (R.run.ci && R.run.ci.branch) || 'report').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'report'; }
+  function download(name, text) {
+    // The BOM makes Excel read the file as UTF-8 (titles with non-ASCII characters stay intact).
+    var url = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
+    var a = h('a', { href: url, download: name, style: 'display:none' }); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  function firstError(t) {
+    for (var i = t.attempts.length - 1; i >= 0; i--) { var e = t.attempts[i].errors[0]; if (e && t.attempts[i].status !== 'passed') return e.message.split('\n')[0]; }
+    return '';
+  }
+  function testsCsv(list) {
+    return toCsv(['status', 'title', 'full title', 'file', 'line', 'project', 'duration ms', 'attempts', 'new failure', 'flake rate', 'failure group', 'error'],
+      list.map(function (t) {
+        var c = t.clusterId ? clusterById[t.clusterId] : null;
+        return [t.status, t.title, full(t), t.file, t.line || '', t.project || '', Math.round(t.durationMs), t.attempts.length, t.isNewFailure ? 'yes' : 'no', t.flakeRate != null ? Math.round(t.flakeRate * 100) + '%' : '', c ? c.title : '', firstError(t)];
+      }));
+  }
+  function groupsCsv() {
+    var rows = [];
+    [[failGroups, 'failure'], [flakyGroups, 'flaky']].forEach(function (g) {
+      g[0].forEach(function (c, i) {
+        var a = c.ai || {};
+        rows.push([g[1], i + 1, c.title, c.signature, c.failed == null ? c.testIds.length : c.failed, c.flaky || 0, c.newFailures || 0, c.testIds.length,
+          a.category || '', a.confidence != null ? Math.round(a.confidence * 100) + '%' : '', a.summary || '', a.likelyCause || '', a.suggestedFix || '', a.model || '', c.aiError || '']);
+      });
+    });
+    return toCsv(['type', 'rank', 'title', 'signature', 'failed', 'flaky', 'new failures', 'tests', 'AI category', 'AI confidence', 'AI summary', 'AI likely cause', 'AI suggested fix', 'AI model', 'AI error'], rows);
+  }
+  function exportScope() {
+    var route = parseRoute();
+    return route.name === 'tests' && route.q.toString() ? { list: filterTests(route.q), note: 'as filtered on the Tests tab' } : { list: tests, note: 'all tests' };
+  }
+  function printNow() { setTimeout(function () { window.print(); }, 50); }
+  // Printing expands every collapsed section, then puts them back.
+  var reopened = [];
+  window.addEventListener('beforeprint', function () { reopened = Array.prototype.filter.call(document.querySelectorAll('details.more:not([open])'), function (d) { d.open = true; return true; }); });
+  window.addEventListener('afterprint', function () { reopened.forEach(function (d) { d.open = false; }); reopened = []; });
+  var exportMenu = document.getElementById('export');
+  function updateExportNote() { var sc = exportScope(); document.getElementById('export-tests-note').textContent = sc.list.length + ' ' + (sc.list.length === 1 ? 'test' : 'tests') + ', ' + sc.note; }
+  exportMenu.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('[data-export]');
+    if (!btn) return;
+    exportMenu.open = false;
+    var kind = btn.getAttribute('data-export');
+    if (kind === 'tests-csv') { var sc = exportScope(); download('spectra-' + slug() + '-tests.csv', testsCsv(sc.list)); toast('Exported ' + sc.list.length + ' tests'); }
+    else if (kind === 'groups-csv') { download('spectra-' + slug() + '-groups.csv', groupsCsv()); toast('Exported ' + (failGroups.length + flakyGroups.length) + ' groups'); }
+    else if (kind === 'page-pdf') printNow();
+    else if (kind === 'report-pdf') {
+      // Render the full report, print it, then go back to where the reader was.
+      var back = location.hash;
+      var restore = function () { window.removeEventListener('afterprint', restore); if (location.hash !== back) history.replaceState(null, '', back || '#/'); render(); };
+      history.replaceState(null, '', '#/print'); render();
+      window.addEventListener('afterprint', restore);
+      printNow();
+    }
+  });
+  document.addEventListener('click', function (e) { if (exportMenu.open && !exportMenu.contains(e.target)) exportMenu.open = false; });
+  function viewPrint() {
+    viewOverview();
+    app.appendChild(h('div', { class: 'print-break' }));
+    app.appendChild(h('div', { class: 'print-title', text: 'Failure groups' }));
+    viewGroups();
+    if (flakyList.length) { app.appendChild(h('div', { class: 'print-break' })); app.appendChild(h('div', { class: 'print-title', text: 'Flaky tests' })); viewFlaky(); }
+    Array.prototype.forEach.call(app.querySelectorAll('details.more'), function (d) { d.open = true; });
+  }
+
   // ---------- keyboard ----------
   document.addEventListener('keydown', function (e) {
     var tag = (e.target && e.target.tagName) || '';
     var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     if (e.key === '/' && !typing) { e.preventDefault(); if (parseRoute().name !== 'tests') { go('#/tests'); setTimeout(function () { var el = document.getElementById('search'); if (el) el.focus(); }, 0); } else { var el = document.getElementById('search'); if (el) el.focus(); } return; }
-    if (e.key === 'Escape') { if (typing) { e.target.blur(); return; } if (parseRoute().name === 'test') history.back(); return; }
+    if (e.key === 'Escape') { if (exportMenu.open) { exportMenu.open = false; return; } if (typing) { e.target.blur(); return; } if (parseRoute().name === 'test') history.back(); return; }
     if (e.key === 't' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { toggleTheme(); return; }
     if (typing || !currentRows.length) return;
     if (e.key === 'j' || e.key === 'k') {
