@@ -1,6 +1,6 @@
 <!-- spectra-report -->
 ## ❌ Spectra Report: 12 passed, 8 failed, 2 flaky, 2 skipped
-**Pass rate** 63.6% · **Duration** 5s · **Commit** `b6a589e` · [**Open full report →**](https://surkuar.github.io/spectra-report/main/47/)
+**Pass rate** 63.6% · **Duration** 6s · **Commit** `7b66723` · [**Open full report →**](https://surkuar.github.io/spectra-report/main/49/)
 
 ### Still failing (8)
 
