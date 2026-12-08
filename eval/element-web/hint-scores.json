@@ -562,6 +562,804 @@
         "vNext: soft-logout (c-5c63cc7394) stays partial in every sample; one sample says the MemoryCryptoStore group is unrelated. force_verification (c-cc6034fe35, c-4cb446a942) mostly leads with the verification gate.",
         "Control run: the 2 unrelated flaky groups were not attributed to another group in any sample. The banner copy-text group stays wrong in all 3 samples (needs change-set context, finding 9)."
       ]
+    },
+    {
+      "name": "finding 9: change context (PR title, commits, changed files) on top of run context, 3 samples",
+      "date": "2026-12-08",
+      "change": "branch feat/ai-change-context: buildChangeContext() ahead of buildRunContext(); eval input from scripts/changes.mjs (runs/<id>/changes.json); scripts/hint.mjs --spectra-context [--change-context]",
+      "runs": [
+        47807781141,
+        47868093197,
+        47873741609,
+        47808171064,
+        47817113683,
+        47869729693,
+        47842364042,
+        47843992067,
+        47819428091,
+        47811927082
+      ],
+      "calls": {
+        "without": 129,
+        "with": 129
+      },
+      "cost": {
+        "model": "claude-haiku-5-5",
+        "pricePerMTok": {
+          "input": 0.1,
+          "output": 0.5
+        },
+        "without": {
+          "inputPerCall": 1554,
+          "outputPerCall": 595,
+          "usd": 0.05845,
+          "hitMaxTokens": 0
+        },
+        "with": {
+          "inputPerCall": 1965,
+          "outputPerCall": 675,
+          "usd": 0.0689,
+          "hitMaxTokens": 0
+        }
+      },
+      "scores": {
+        "c-1bdada956d/47807781141": {
+          "group": "G4",
+          "without": [
+            "partial",
+            "partial",
+            "partial"
+          ],
+          "with": [
+            "wrong",
+            "wrong",
+            "wrong"
+          ]
+        },
+        "c-4ff7dabc8d/47807781141": {
+          "group": "G4",
+          "without": [
+            "partial",
+            "partial",
+            "partial"
+          ],
+          "with": [
+            "partial",
+            "partial",
+            "partial"
+          ]
+        },
+        "c-d9d45f62a5/47807781141": {
+          "group": "G4",
+          "without": [
+            "partial",
+            "partial",
+            "partial"
+          ],
+          "with": [
+            "partial",
+            "partial",
+            "partial"
+          ]
+        },
+        "c-5845287f84/47868093197": {
+          "group": "G5",
+          "without": [
+            "partial",
+            "partial",
+            "wrong"
+          ],
+          "with": [
+            "partial",
+            "right",
+            "right"
+          ]
+        },
+        "c-2fc198cda1/47868093197": {
+          "group": "G5",
+          "without": [
+            "partial",
+            "partial",
+            "wrong"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-a4325c4dd5/47868093197": {
+          "group": "G5",
+          "without": [
+            "partial",
+            "right",
+            "right"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-9adac9a21b/47868093197": {
+          "group": "G5",
+          "without": [
+            "partial",
+            "partial",
+            "partial"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-02872cb200/47868093197": {
+          "group": "G5",
+          "without": [
+            "partial",
+            "right",
+            "right"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-5845287f84/47873741609": {
+          "group": "G5",
+          "without": [
+            "partial",
+            "partial",
+            "partial"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-2fc198cda1/47873741609": {
+          "group": "G5",
+          "without": [
+            "partial",
+            "right",
+            "partial"
+          ],
+          "with": [
+            "right",
+            "right",
+            "partial"
+          ]
+        },
+        "c-a4325c4dd5/47873741609": {
+          "group": "G5",
+          "without": [
+            "right",
+            "partial",
+            "partial"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-9adac9a21b/47873741609": {
+          "group": "G5",
+          "without": [
+            "right",
+            "right",
+            "partial"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-02872cb200/47873741609": {
+          "group": "G5",
+          "without": [
+            "partial",
+            "partial",
+            "partial"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-02872cb200/47808171064": {
+          "group": "G5",
+          "without": [
+            "partial",
+            "partial",
+            "wrong"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-f9af123b39/47808171064": {
+          "group": "G1",
+          "without": [
+            "wrong",
+            "wrong",
+            "wrong"
+          ],
+          "with": [
+            "wrong",
+            "wrong",
+            "wrong"
+          ]
+        },
+        "c-04769cd523/47817113683": {
+          "group": "G6",
+          "without": [
+            "partial",
+            "partial",
+            "right"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-a55b45aa63/47869729693": {
+          "group": "G7",
+          "without": [
+            "partial",
+            "partial",
+            "wrong"
+          ],
+          "with": [
+            "right",
+            "wrong",
+            "right"
+          ]
+        },
+        "c-28a0748ebb/47842364042": {
+          "group": "G8",
+          "without": [
+            "right",
+            "right",
+            "right"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-95a5c2c381/47842364042": {
+          "group": "G8",
+          "without": [
+            "wrong",
+            "wrong",
+            "wrong"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-f47961a18a/47842364042": {
+          "group": "G8",
+          "without": [
+            "partial",
+            "partial",
+            "partial"
+          ],
+          "with": [
+            "right",
+            "partial",
+            "right"
+          ]
+        },
+        "c-28a0748ebb/47843992067": {
+          "group": "G8q",
+          "without": [
+            "right",
+            "partial",
+            "right"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-95a5c2c381/47843992067": {
+          "group": "G8q",
+          "without": [
+            "wrong",
+            "wrong",
+            "wrong"
+          ],
+          "with": [
+            "wrong",
+            "wrong",
+            "wrong"
+          ]
+        },
+        "c-f47961a18a/47843992067": {
+          "group": "G8q",
+          "without": [
+            "wrong",
+            "partial",
+            "partial"
+          ],
+          "with": [
+            "partial",
+            "partial",
+            "partial"
+          ]
+        },
+        "c-996473e059/47811927082": {
+          "group": "G0",
+          "without": [
+            "partial",
+            "partial",
+            "partial"
+          ],
+          "with": [
+            "partial",
+            "partial",
+            "partial"
+          ]
+        },
+        "c-eac5f9a787/47819428091": {
+          "group": "G2",
+          "without": [
+            "right",
+            "right",
+            "right"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-054e78752d/47819428091": {
+          "group": "G3",
+          "without": [
+            "right",
+            "right",
+            "right"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-4d7ba7ee6f/47819428091": {
+          "group": "G3",
+          "without": [
+            "right",
+            "right",
+            "right"
+          ],
+          "with": [
+            "wrong",
+            "partial",
+            "right"
+          ]
+        },
+        "c-7f59a0e71b/47819428091": {
+          "group": "G3",
+          "without": [
+            "right",
+            "right",
+            "right"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-557ce90c23/47819428091": {
+          "group": "G3",
+          "without": [
+            "right",
+            "right",
+            "right"
+          ],
+          "with": [
+            "right",
+            "right",
+            "right"
+          ]
+        },
+        "c-51f0845fbf/47819428091": {
+          "group": "G3",
+          "without": [
+            "right",
+            "right",
+            "right"
+          ],
+          "with": [
+            "right",
+            "partial",
+            "right"
+          ]
+        },
+        "c-1fb8eda973/47819428091": {
+          "group": "G3",
+          "without": [
+            "right",
+            "right",
+            "right"
+          ],
+          "with": [
+            "wrong",
+            "wrong",
+            "wrong"
+          ]
+        },
+        "c-6453ad052c/47819428091": {
+          "group": "G3",
+          "without": [
+            "right",
+            "right",
+            "right"
+          ],
+          "with": [
+            "partial",
+            "right",
+            "wrong"
+          ]
+        },
+        "c-cc6034fe35/47819428091": {
+          "group": "G3",
+          "without": [
+            "partial",
+            "partial",
+            "partial"
+          ],
+          "with": [
+            "wrong",
+            "wrong",
+            "wrong"
+          ]
+        },
+        "c-5c63cc7394/47819428091": {
+          "group": "G3",
+          "without": [
+            "partial",
+            "partial",
+            "partial"
+          ],
+          "with": [
+            "partial",
+            "partial",
+            "partial"
+          ]
+        }
+      },
+      "unverifiable": [
+        "c-b782069b49/47807781141",
+        "c-fa1fdef054/47807781141",
+        "c-f4c806169e/47868093197",
+        "c-aa70e42f5c/47817113683",
+        "c-7ccb38e59b/47842364042",
+        "c-f4c806169e/47842364042",
+        "c-13b6f8132a/47843992067",
+        "c-8a860fd484/47843992067",
+        "c-7ccb38e59b/47811927082"
+      ],
+      "summary": {
+        "scoredPerSample": 34,
+        "note": "Arrays are samples 1, 2, 3. \"without\" = run context only (current main); \"with\" = run context + change context.",
+        "all": {
+          "without": [
+            {
+              "right": 12,
+              "partial": 18,
+              "wrong": 4
+            },
+            {
+              "right": 13,
+              "partial": 18,
+              "wrong": 3
+            },
+            {
+              "right": 13,
+              "partial": 14,
+              "wrong": 7
+            }
+          ],
+          "with": [
+            {
+              "right": 21,
+              "partial": 7,
+              "wrong": 6
+            },
+            {
+              "right": 20,
+              "partial": 8,
+              "wrong": 6
+            },
+            {
+              "right": 22,
+              "partial": 6,
+              "wrong": 6
+            }
+          ]
+        },
+        "changeSetExplainsFailure": {
+          "without": [
+            {
+              "right": 3,
+              "partial": 15,
+              "wrong": 1
+            },
+            {
+              "right": 5,
+              "partial": 13,
+              "wrong": 1
+            },
+            {
+              "right": 4,
+              "partial": 10,
+              "wrong": 5
+            }
+          ],
+          "with": [
+            {
+              "right": 15,
+              "partial": 3,
+              "wrong": 1
+            },
+            {
+              "right": 14,
+              "partial": 3,
+              "wrong": 2
+            },
+            {
+              "right": 15,
+              "partial": 3,
+              "wrong": 1
+            }
+          ]
+        },
+        "controls": {
+          "without": [
+            {
+              "right": 9,
+              "partial": 3,
+              "wrong": 3
+            },
+            {
+              "right": 8,
+              "partial": 5,
+              "wrong": 2
+            },
+            {
+              "right": 9,
+              "partial": 4,
+              "wrong": 2
+            }
+          ],
+          "with": [
+            {
+              "right": 6,
+              "partial": 4,
+              "wrong": 5
+            },
+            {
+              "right": 6,
+              "partial": 5,
+              "wrong": 4
+            },
+            {
+              "right": 7,
+              "partial": 3,
+              "wrong": 5
+            }
+          ]
+        },
+        "uiPrScreenshotsG5": {
+          "without": [
+            {
+              "right": 2,
+              "partial": 9,
+              "wrong": 0
+            },
+            {
+              "right": 4,
+              "partial": 7,
+              "wrong": 0
+            },
+            {
+              "right": 2,
+              "partial": 6,
+              "wrong": 3
+            }
+          ],
+          "with": [
+            {
+              "right": 10,
+              "partial": 1,
+              "wrong": 0
+            },
+            {
+              "right": 11,
+              "partial": 0,
+              "wrong": 0
+            },
+            {
+              "right": 10,
+              "partial": 1,
+              "wrong": 0
+            }
+          ]
+        },
+        "bannerBumpInChangeSet": {
+          "without": [
+            {
+              "right": 1,
+              "partial": 1,
+              "wrong": 1
+            },
+            {
+              "right": 1,
+              "partial": 1,
+              "wrong": 1
+            },
+            {
+              "right": 1,
+              "partial": 1,
+              "wrong": 1
+            }
+          ],
+          "with": [
+            {
+              "right": 3,
+              "partial": 0,
+              "wrong": 0
+            },
+            {
+              "right": 2,
+              "partial": 1,
+              "wrong": 0
+            },
+            {
+              "right": 3,
+              "partial": 0,
+              "wrong": 0
+            }
+          ]
+        },
+        "bannerBumpQueuedAhead": {
+          "without": [
+            {
+              "right": 1,
+              "partial": 0,
+              "wrong": 2
+            },
+            {
+              "right": 0,
+              "partial": 2,
+              "wrong": 1
+            },
+            {
+              "right": 1,
+              "partial": 1,
+              "wrong": 1
+            }
+          ],
+          "with": [
+            {
+              "right": 1,
+              "partial": 1,
+              "wrong": 1
+            },
+            {
+              "right": 1,
+              "partial": 1,
+              "wrong": 1
+            },
+            {
+              "right": 1,
+              "partial": 1,
+              "wrong": 1
+            }
+          ]
+        },
+        "sdkCompanionsG3": {
+          "without": [
+            {
+              "right": 7,
+              "partial": 2,
+              "wrong": 0
+            },
+            {
+              "right": 7,
+              "partial": 2,
+              "wrong": 0
+            },
+            {
+              "right": 7,
+              "partial": 2,
+              "wrong": 0
+            }
+          ],
+          "with": [
+            {
+              "right": 4,
+              "partial": 2,
+              "wrong": 3
+            },
+            {
+              "right": 4,
+              "partial": 3,
+              "wrong": 2
+            },
+            {
+              "right": 5,
+              "partial": 1,
+              "wrong": 3
+            }
+          ]
+        },
+        "fileSizeG4": {
+          "without": [
+            {
+              "right": 0,
+              "partial": 3,
+              "wrong": 0
+            },
+            {
+              "right": 0,
+              "partial": 3,
+              "wrong": 0
+            },
+            {
+              "right": 0,
+              "partial": 3,
+              "wrong": 0
+            }
+          ],
+          "with": [
+            {
+              "right": 0,
+              "partial": 2,
+              "wrong": 1
+            },
+            {
+              "right": 0,
+              "partial": 2,
+              "wrong": 1
+            },
+            {
+              "right": 0,
+              "partial": 2,
+              "wrong": 1
+            }
+          ]
+        }
+      },
+      "notes": [
+        "Same rubric and ground truth as the earlier experiments; same single reviewer (Claude), not blind to condition. A blind second scorer should check these.",
+        "Groups G4 (file-size PR), G5 (UI-PR screenshots), G6 (create-room), G7 (6-pixel regression) and G8 on run 47842364042 are the target set: the change list holds the cause. The rest are controls.",
+        "G5 and G6: the hints name the changed component or stylesheet (for example _JoinRuleDropdown.pcss, the MVVM refactor) instead of generic rendering noise.",
+        "G8 on 47842364042: the banner copy-text group goes wrong -> right in all 3 samples by naming the motion v15 bump.",
+        "G8 on 47843992067: no change. This merge-queue run only spans its own PR; the motion bump was merged ahead of it, so it is not in the change list (limitation of base_sha..head_sha for merge_group).",
+        "G4 file-size screenshot (c-1bdada956d): partial -> wrong in all 3 samples. The hints blame avatar/presence CSS in the change list; none names the changed sample file matrix-org-client-versions.json, which was listed.",
+        "G3 SDK companion groups (47819428091): wrong 0 -> 8 of 27. With the change list, several hints blame an in-PR change or call the MemoryCryptoStore group unrelated, instead of the shared SDK cause from the run context. force_verification (c-cc6034fe35) partial -> wrong in all 3.",
+        "G7 (6-pixel real regression): 2 of 3 with-context hints name the TimelinePanel change; 1 still says noise / regenerate the baseline (finding 10).",
+        "Generic timeout (G1) and knock overlay (G0): no change."
+      ]
     }
   ]
 }
