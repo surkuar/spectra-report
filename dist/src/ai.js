@@ -159,7 +159,10 @@ export function buildChangeContext(changes) {
         if (files.length > shown.length)
             lines.push(`- ...and ${files.length - shown.length} more`);
     }
-    lines.push('A failure can come from these changes, such as a dependency update, a UI or style change, or an edited fixture, test or sample file. If one of them likely explains this group, name it and say how. If none relates, ignore this list.');
+    lines.push('A failure can come from these changes, such as a dependency update, a UI or style change, or an edited fixture, test or sample file. ' +
+        'A dependency update or a shared style change can affect any page, even one the test never imports, so it can explain this group; an unrelated feature file is not a cause just because it changed. ' +
+        'If the other groups in this run point to one shared cause that also fits this group, lead with that cause rather than a change from this list. ' +
+        'If none relates, ignore this list.');
     return lines.join('\n');
 }
 export function buildPrompt(cluster, tests, maxChars, extra = [], runContext = '') {
