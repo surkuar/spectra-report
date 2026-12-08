@@ -126,4 +126,32 @@ if (used.length) {
   } else if (Number.isFinite(factor)) {
     console.log(`Median run, Haiku 5.5, scaled by the measured factor: ${$(med('estCostHaiku') * factor)} (estimate ${$(med('estCostHaiku'))}). All ${rows.length} runs: ${$(sum('estCostHaiku') * factor)}. Scaling assumes these ${n} calls (from ${runs.length} of ${rows.length} runs) are typical.`);
   }
+
+  // Cost of each prompt version, from the usage logs of the experiments (hint.mjs --usage). Each version is
+  // compared with the no-context calls above on the same groups (run + cluster), so different run sets compare fairly.
+  const VERSIONS = [
+    ['Run context, prototype (finding 8)', ['usage-ctx.jsonl']],
+    ['Run context as shipped (PR #37)', ['usage-ctx-merged.jsonl', 'usage-chg-base.jsonl']],
+    ['Run + change context, wording 1 (finding 9)', ['usage-chg.jsonl']],
+    ['Run + change context, wording 2 (rejected)', ['usage-chg2.jsonl']],
+    ['Run + change context, wording 3 (final)', ['usage-chg3.jsonl', 'usage-chg3-heldout.jsonl']],
+  ];
+  const readUsage = (f) => fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((u) => u.usage);
+  const key = (u) => `${runOf(u)}/${u.cluster}`;
+  const base = new Map(used.map((u) => [key(u), u]));
+  const vrows = VERSIONS.map(([label, files]) => [label, files.filter((f) => fs.existsSync(f)).flatMap(readUsage)]).filter(([, us]) => us.length);
+  if (vrows.length) {
+    console.log('\n## Measured cost by prompt version\n');
+    console.log('Calls are repeated samples of the same groups. "vs no context" divides each version\'s cost by the no-context cost of the same groups (from the table above).\n');
+    console.log('| Prompt | Calls | Runs | Input tokens per call | Output tokens per call | Cost per call | vs no context, same groups | Hit max_tokens |');
+    console.log('|---|---|---|---|---|---|---|---|');
+    console.log(`| No context (original prompt) | ${n} | ${runs.length} | ${Math.round(inT / n)} | ${Math.round(outT / n)} | ${$(real$ / n)} | 1.00× | ${cut} |`);
+    for (const [label, us] of vrows) {
+      const m = us.length, i = us.reduce((s, u) => s + u.usage.input_tokens, 0), o = us.reduce((s, u) => s + u.usage.output_tokens, 0);
+      const paired = us.filter((u) => base.has(key(u)));
+      const ratio = paired.reduce((s, u) => s + callCost(u), 0) / paired.reduce((s, u) => s + callCost(base.get(key(u))), 0);
+      const hit = us.filter((u) => u.usage.output_tokens >= (u.maxTokens ?? 700)).length;
+      console.log(`| ${label} | ${m} | ${new Set(us.map(runOf)).size} | ${Math.round(i / m)} | ${Math.round(o / m)} | ${$((i * PRICE.haiku.in + o * PRICE.haiku.out) / 1e6 / m)} | ${paired.length ? ratio.toFixed(2) + '×' : 'n/a'} | ${hit} |`);
+    }
+  }
 }

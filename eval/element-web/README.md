@@ -55,7 +55,7 @@ The approach is to replay real Playwright CI results from a large public project
 | Triage time with Spectra | **not measured** | needs a person to time it; see next steps |
 | AI hint accuracy (Claude Haiku 5.5) | Of 65 hints that could be checked against a known cause: **right 6 (9%)**, **partial 33 (51%)**, **wrong 26 (40%)**; right or partial 60%. Where the fix is confirmed (36 hints): right or partial 75%. 36 hints (open flaky issues) can't be scored yet. | scored by hand against fix PRs and fix commits; see "Hint accuracy" below and [`hint-scores.json`](hint-scores.json) |
 
-Per-run table: [`metrics.md`](metrics.md). Raw values: [`metrics.json`](metrics.json).
+Per-run table and the cost of each prompt version: [`metrics.md`](metrics.md). Raw values: [`metrics.json`](metrics.json).
 
 ### Case study: element-hq/element-web#29698
 
@@ -179,7 +179,8 @@ Per failure group (34 scored groups; the most common verdict across its runs, ti
 - **Wording 3 (committed)** keeps the shared-cause rule and says instead that a dependency update or a shared style change can affect any page, while an unrelated feature file is not a cause just because it changed.
 - **Held-out:** the gains hold (right 7 → 26 of 39, wrong 9 → 6). The 6-pixel real regression is right in all 3 samples; none calls it noise.
 - **Still open:** the file-size screenshot is wrong in all 3 samples again (the shared-style sentence brings back the theme CSS blame), and 3 SDK companion hints still call the shared group unrelated. No held-out run has a shared cause like the SDK run, so that rule is tested on one run only.
-- **Cost:** wording 3 used about 1,900 to 2,100 input and 700 output tokens per call; $0.044 for 78 calls and $0.027 for 51. No reply reached `max_tokens`. Per-hint scores: the third entry in `experiments` in [`hint-scores.json`](hint-scores.json), with wordings 2 and 3 under `revisions`. Raw output: `el/runs/<run>/hints-chg-base-<n>.txt`, `hints-chg-<n>.txt`, `hints-chg2-<n>.txt`, `hints-chg3-<n>.txt` and the matching `el/usage-chg*.jsonl`.
+- **Cost:** wording 3 used about 1,900 to 2,100 input and 700 output tokens per call; $0.044 for 78 calls and $0.027 for 51. No reply reached `max_tokens`. On the same groups, the final prompt costs 1.45× the original prompt without context, and the run context alone 1.14× (see "Measured cost by prompt version" in [`metrics.md`](metrics.md)).
+- Per-hint scores: the third entry in `experiments` in [`hint-scores.json`](hint-scores.json), with wordings 2 and 3 under `revisions`. Raw output: `el/runs/<run>/hints-chg-base-<n>.txt`, `hints-chg-<n>.txt`, `hints-chg2-<n>.txt`, `hints-chg3-<n>.txt` and the matching `el/usage-chg*.jsonl`.
 
 ## Product findings
 
@@ -217,7 +218,7 @@ gh run list -R element-hq/element-web --workflow build-and-test.yaml --status fa
   --json databaseId,createdAt,event -q '.[]|"\(.databaseId) \(.createdAt) \(.event)"' > failed-build-and-test.yaml.txt
 bin/collect.sh 27          # replays until 27 runs with e2e blobs; logs to collect.log
 bin/replay.sh <run-id>     # one run
-node bin/metrics.mjs > metrics.md   # needs branches.tsv (run id, branch, event, created_at)
+node bin/metrics.mjs > metrics.md   # needs branches.tsv (run id, branch, event, created_at); reads usage*.jsonl if present
 ```
 
 In the committed `branches.tsv`, branch names are replaced with neutral labels (`branch-01`, …) because Element's branch names contain contributors' usernames. Runs on the same branch share a label, so the per-branch cache figures can still be recomputed. A fresh `gh run view` gives the real names.
@@ -234,12 +235,12 @@ Artifacts expire within about 10 days on this repo, so recent runs are the only 
 
 | File | What |
 | --- | --- |
-| `metrics.md` / `metrics.json` | Per-run metrics (24 runs), plus measured API usage for all 101 calls in `metrics.md` |
+| `metrics.md` / `metrics.json` | Per-run metrics (24 runs), plus measured API usage for all 101 calls and the cost of each prompt version in `metrics.md` |
 | `branches.tsv` | Run id, head branch, event, created time |
 | `flaky-issues-2026.json` | `createdAt` / `closedAt` of bot-filed flaky Playwright issues created in 2026 (baseline) |
 | `collect.log.txt` | Replay log, including runs whose download failed |
 | `scripts/replay.sh`, `collect.sh` | Download blobs → merge-reports → spectra generate |
-| `scripts/metrics.mjs` | Before/after grouping, AI calls, cache scenarios, token and cost estimates; with `usage.jsonl`, measured tokens and cost next to the estimate |
+| `scripts/metrics.mjs` | Before/after grouping, AI calls, cache scenarios, token and cost estimates; with `usage.jsonl`, measured tokens and cost next to the estimate; with the experiment logs (`usage-ctx*.jsonl`, `usage-chg*.jsonl`), the cost of each prompt version on the same groups |
 | `scripts/hint.mjs` | Spectra's exact AI prompts; `--call` sends them and logs usage; `--spectra-context` adds Spectra's run context |
 | `hint-scores.json` | Per-hint accuracy scores with rubric, ground truth and evidence for each failure group |
 | `scripts/extract-hints.mjs` | Collects all `hints.txt` outputs into one JSON file keyed by failure signature (prompts included, so keep it out of the repo) |

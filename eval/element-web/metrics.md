@@ -40,3 +40,16 @@ Runs with at least one flaky test: 21/24; flaky tests with a group before: 0, af
 
 Replies that hit max_tokens: 1 of 101. Replies sent with a higher limit that used 700 or more tokens (would have been cut at Spectra's old 700): 5.
 Every run measured (24 runs, no cache): median $0.00150 per run, max $0.00545, total $0.03915 (estimate: median $0.00084, total $0.02128).
+
+## Measured cost by prompt version
+
+Calls are repeated samples of the same groups. "vs no context" divides each version's cost by the no-context cost of the same groups (from the table above).
+
+| Prompt | Calls | Runs | Input tokens per call | Output tokens per call | Cost per call | vs no context, same groups | Hit max_tokens |
+|---|---|---|---|---|---|---|---|
+| No context (original prompt) | 101 | 24 | 1378 | 500 | $0.00039 | 1.00× | 1 |
+| Run context, prototype (finding 8) | 35 | 4 | 1855 | 605 | $0.00049 | 1.13× | 0 |
+| Run context as shipped (PR #37) | 234 | 12 | 1660 | 585 | $0.00046 | 1.14× | 0 |
+| Run + change context, wording 1 (finding 9) | 129 | 10 | 1965 | 675 | $0.00053 | 1.40× | 0 |
+| Run + change context, wording 2 (rejected) | 78 | 4 | 2113 | 782 | $0.00060 | 1.60× | 0 |
+| Run + change context, wording 3 (final) | 129 | 10 | 2027 | 701 | $0.00055 | 1.45× | 0 |
