@@ -164,11 +164,11 @@ In the Action: `results-dir: "spectra-results-1 spectra-results-2"`.
 AI is **off unless a credential is set**: an API key, or for Anthropic a keyless credential (see [Anthropic without an API key](#anthropic-without-an-api-key)). When it is on, Spectra:
 
 1. groups failures deterministically (no AI) by a normalized error signature: numbers, ids and long strings are masked, and the locator is kept;
-2. sends **one** prompt per *new* group, with the signature, up to 3 example errors, code snippets and step titles, plus a short **run context**: the run's 5 largest other groups (signature and one evidence line each), so a group whose cause shows up in another group's error (an SDK change, a build break, a blocking toast) can be linked to it;
+2. sends **one** prompt per *new* group, with the signature, up to 3 example errors, code snippets and step titles, plus a short **run context**: the run's 5 largest other groups (signature and one evidence line each), so a group whose cause shows up in another group's error (an SDK change, a build break, a blocking toast) can be linked to it; and a short **change context** in GitHub Actions: the PR title (or the merge-queue or push head commit), up to 8 commit subjects and the changed file paths, dependency manifests and lockfiles first, so a failure caused by the change under test (a dependency bump, a UI change, an edited fixture) can be traced to it. Commits and files need the commit range in the checkout (`fetch-depth: 0` in `actions/checkout`); with the default shallow checkout only the title is sent;
 3. stores the answer in `history.json` by signature, so the same failure tomorrow costs nothing;
 4. never fails your build because of AI. Errors and timeouts show on the group card instead.
 
-**Never sent:** screenshots, videos, traces, environment variables. **Masked before sending:** bearer tokens, `Authorization` headers, Anthropic, OpenAI, GitHub, AWS and Slack keys, JWTs, passwords in URLs and `key=value`, private keys and emails.
+**Never sent:** screenshots, videos, traces, environment variables, file contents and diffs (only changed file *paths*). **Masked before sending:** bearer tokens, `Authorization` headers, Anthropic, OpenAI, GitHub, AWS and Slack keys, JWTs, passwords in URLs and `key=value`, private keys and emails.
 
 | Env var / Action input | Default | Purpose |
 | --- | --- | --- |
@@ -183,6 +183,7 @@ AI is **off unless a credential is set**: an API key, or for Anthropic a keyless
 | `SPECTRA_AI_MAX_CHARS` | `6000` | Cap on prompt size per group |
 | `SPECTRA_AI_TIMEOUT_MS` | `30000` | Per-call timeout |
 | `SPECTRA_AI_RUN_CONTEXT=off` | on | Leave the run's other groups out of each prompt |
+| `SPECTRA_AI_CHANGE_CONTEXT=off` | on | Leave the PR title, commit subjects and changed file paths out of each prompt |
 | `SPECTRA_AI=off` | none | Force off |
 
 AI text is always labelled as a hint with a confidence score. Treat it as a starting point, not a diagnosis.

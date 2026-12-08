@@ -5,6 +5,7 @@ import type { AiInsight, HistoryFile, RawRun, Report, RunInfo, TestCase } from '
 import { clusterFailures } from './cluster.js';
 import { annotateWithHistory, loadHistory, nextHistory } from './history.js';
 import { aiOptionsFromEnv, explainClusters, type AiOptions, type FetchLike } from './ai.js';
+import { changeSetFromEnv } from './changes.js';
 import { importJUnit } from './importers/junit.js';
 import { redactTest } from './redact.js';
 import { renderSummary } from './summary.js';
@@ -127,7 +128,8 @@ export async function generate(opts: GenerateOptions): Promise<GenerateResult> {
   const aiCache: Record<string, AiInsight> = { ...history.aiCache };
   if (ai && clusters.length) {
     const byId = new Map(tests.map((t) => [t.id, t]));
-    const r = await explainClusters(clusters, byId, ai, aiCache, opts.fetchImpl, log);
+    const changes = ai.changes ?? (ai.changeContext === false ? undefined : changeSetFromEnv());
+    const r = await explainClusters(clusters, byId, { ...ai, changes }, aiCache, opts.fetchImpl, log);
     log(`spectra: AI analysed ${r.calls} group(s), ${r.cacheHits} from cache, ${r.errors} error(s) [${ai.provider}/${ai.model}]`);
   }
 

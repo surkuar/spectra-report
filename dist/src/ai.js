@@ -66,6 +66,7 @@ export function aiOptionsFromEnv(env = process.env, warn = (m) => console.error(
         maxChars: num('SPECTRA_AI_MAX_CHARS', 6000, 1),
         timeoutMs: num('SPECTRA_AI_TIMEOUT_MS', 30000, 1),
         runContext: !['off', 'false', '0'].includes(str('SPECTRA_AI_RUN_CONTEXT')?.toLowerCase() ?? ''),
+        changeContext: !['off', 'false', '0'].includes(str('SPECTRA_AI_CHANGE_CONTEXT')?.toLowerCase() ?? ''),
     };
 }
 export const SYSTEM_PROMPT = `You are a senior test automation engineer triaging failed end-to-end tests (usually Playwright).
@@ -118,6 +119,48 @@ export function buildRunContext(cluster, clusters, testsById) {
         ...lines,
         "Groups in one run can share a root cause, such as a dependency, build or environment change. If another group's error likely explains this one, say so. If not, ignore this context.",
     ].join('\n');
+}
+const CHANGE_COMMITS = 8;
+const CHANGE_FILE_CHARS = 1000;
+// Dependency manifests and lockfiles come first in the file list: a bump there often explains
+// failures that look unrelated, and a long PR could otherwise push them past the cut-off.
+const MANIFEST = /(^|\/)(package\.json|[\w.-]*lock[\w.-]*\.(json|yaml|yml)|yarn\.lock|requirements[\w.-]*\.txt|pyproject\.toml|poetry\.lock|go\.(mod|sum)|Cargo\.(toml|lock)|Gemfile(\.lock)?|pom\.xml|build\.gradle(\.kts)?|composer\.(json|lock))$/i;
+/**
+ * A short description of the change under test, for every prompt in the run: the title, up to
+ * 8 commit subjects and as many changed files as fit in about 1,000 characters (manifests and
+ * lockfiles first). Returns '' when there is nothing to describe.
+ */
+export function buildChangeContext(changes) {
+    if (!changes)
+        return '';
+    const commits = changes.commits ?? [];
+    const files = [...(changes.files ?? [])].sort((a, b) => Number(MANIFEST.test(b)) - Number(MANIFEST.test(a)));
+    if (!changes.title && !commits.length && !files.length)
+        return '';
+    const lines = ['Changes under test in this run:'];
+    if (changes.title)
+        lines.push(`Title: ${truncate(changes.title, CONTEXT_LINE_CHARS)}`);
+    // A single commit whose subject is the title adds nothing.
+    if (commits.length && !(commits.length === 1 && commits[0] === changes.title)) {
+        lines.push(`Commits (${commits.length}):`, ...commits.slice(-CHANGE_COMMITS).map((c) => `- ${truncate(c, CONTEXT_LINE_CHARS)}`));
+        if (commits.length > CHANGE_COMMITS)
+            lines.push(`- ...and ${commits.length - CHANGE_COMMITS} earlier`);
+    }
+    if (files.length) {
+        const shown = [];
+        let used = 0;
+        for (const f of files) {
+            if (used + f.length > CHANGE_FILE_CHARS && shown.length)
+                break;
+            shown.push(f);
+            used += f.length + 2;
+        }
+        lines.push(`Changed files (${files.length}):`, ...shown.map((f) => `- ${f}`));
+        if (files.length > shown.length)
+            lines.push(`- ...and ${files.length - shown.length} more`);
+    }
+    lines.push('A failure can come from these changes, such as a dependency update, a UI or style change, or an edited fixture, test or sample file. If one of them likely explains this group, name it and say how. If none relates, ignore this list.');
+    return lines.join('\n');
 }
 export function buildPrompt(cluster, tests, maxChars, extra = [], runContext = '') {
     const parts = [];
@@ -324,7 +367,10 @@ export async function explainClusters(clusters, testsById, opts, cache, fetchImp
         result.calls++;
         try {
             const tests = c.testIds.map((id) => testsById.get(id)).filter((t) => !!t);
-            const context = opts.runContext === false ? '' : buildRunContext(c, clusters, testsById);
+            const context = [
+                opts.changeContext === false ? '' : buildChangeContext(opts.changes),
+                opts.runContext === false ? '' : buildRunContext(c, clusters, testsById),
+            ].filter(Boolean).join('\n\n');
             const text = await callModel(buildPrompt(c, tests, opts.maxChars, opts.extraRedactions, context), opts, fetchImpl);
             c.ai = parseInsight(text, opts.model);
             // defineProperty, not `cache[key] =`: a signature such as "__proto__" must become

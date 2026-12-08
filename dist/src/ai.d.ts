@@ -1,4 +1,5 @@
 import type { AiInsight, Cluster, TestCase } from './types.js';
+import type { ChangeSet } from './changes.js';
 export type AiProvider = 'anthropic' | 'openai';
 export interface AiOptions {
     provider: AiProvider;
@@ -14,6 +15,10 @@ export interface AiOptions {
     extraRedactions?: RegExp[];
     /** Tell the model about the run's other failure groups (default on; SPECTRA_AI_RUN_CONTEXT=off disables). */
     runContext?: boolean;
+    /** Tell the model what the run changed (default on; SPECTRA_AI_CHANGE_CONTEXT=off disables). */
+    changeContext?: boolean;
+    /** The change set to describe; `generate` fills it from the CI environment. */
+    changes?: ChangeSet;
 }
 /** Which Anthropic credential the environment offers besides an API key, if any. */
 export declare function anthropicKeylessCredential(env: NodeJS.ProcessEnv): 'auth-token' | 'federation' | 'profile' | undefined;
@@ -31,6 +36,12 @@ export declare const SYSTEM_PROMPT = "You are a senior test automation engineer 
  * no other group. `clusters` is expected in Spectra's ranking order (largest failures first).
  */
 export declare function buildRunContext(cluster: Cluster, clusters: Cluster[], testsById: Map<string, TestCase>): string;
+/**
+ * A short description of the change under test, for every prompt in the run: the title, up to
+ * 8 commit subjects and as many changed files as fit in about 1,000 characters (manifests and
+ * lockfiles first). Returns '' when there is nothing to describe.
+ */
+export declare function buildChangeContext(changes: ChangeSet | undefined): string;
 export declare function buildPrompt(cluster: Cluster, tests: TestCase[], maxChars: number, extra?: RegExp[], runContext?: string): string;
 export declare function parseInsight(text: string, model?: string): AiInsight;
 /** Injectable fetch, for tests and proxies. Headers arrive as a plain object with lower-case names. */

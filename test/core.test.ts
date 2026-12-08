@@ -7,7 +7,8 @@ import { clusterFailures, errorSignature, extractLocator, failureGroups, flakyGr
 import { flakeRate, annotateWithHistory, emptyHistory, nextHistory } from '../src/history.js';
 import { redact, redactTest } from '../src/redact.js';
 import { importJUnit, parseXml } from '../src/importers/junit.js';
-import { aiOptionsFromEnv, buildPrompt, buildRunContext, callModel, explainClusters, MAX_OUTPUT_TOKENS, parseInsight, type AiOptions, type FetchLike } from '../src/ai.js';
+import { aiOptionsFromEnv, buildChangeContext, buildPrompt, buildRunContext, callModel, explainClusters, MAX_OUTPUT_TOKENS, parseInsight, type AiOptions, type FetchLike } from '../src/ai.js';
+import { changeSetFromEnv } from '../src/changes.js';
 import { renderSummary, COMMENT_MARKER } from '../src/summary.js';
 import { generate, safeJson } from '../src/generate.js';
 import type { HistoryEntry, RawRun, Status, TestCase } from '../src/types.js';
@@ -261,6 +262,78 @@ test('explainClusters sends run context by default; SPECTRA_AI_RUN_CONTEXT=off r
   assert.equal(aiOptionsFromEnv({ ANTHROPIC_API_KEY: 'k' })!.runContext, true);
   await explainClusters(clusterFailures(tests), byId, { ...aiOpts, maxClusters: 3, runContext: false }, {}, fetchImpl);
   assert.ok(prompts.every((p) => !p.includes('Run context:')));
+});
+
+test('buildChangeContext lists title, commits and files, manifests first, within its budget', () => {
+  assert.equal(buildChangeContext(undefined), '');
+  assert.equal(buildChangeContext({ commits: [], files: [] }), '');
+  const ctx = buildChangeContext({
+    title: 'Update dependency motion to v15',
+    commits: ['Update dependency motion to v15'],
+    files: ['src/a.ts', 'modules/banner/package.json', 'pnpm-lock.yaml'],
+  });
+  assert.match(ctx, /^Changes under test in this run:\nTitle: Update dependency motion to v15\nChanged files \(3\):\n- modules\/banner\/package\.json\n- pnpm-lock\.yaml\n- src\/a\.ts\n/);
+  assert.ok(!ctx.includes('Commits'), 'a single commit that repeats the title is left out');
+  assert.match(ctx, /If none relates, ignore this list\.$/);
+
+  const big = buildChangeContext({
+    title: 'Big PR',
+    commits: Array.from({ length: 12 }, (_, i) => `commit ${i}`),
+    files: Array.from({ length: 200 }, (_, i) => `apps/web/src/components/views/some/deep/path/File${i}.tsx`),
+  });
+  assert.ok(big.length < 1800, `change context is ${big.length} chars`);
+  assert.match(big, /Commits \(12\):\n- commit 4\n[\s\S]*- commit 11\n- \.\.\.and 4 earlier/, 'the last 8 commits are kept');
+  assert.match(big, /Changed files \(200\):[\s\S]*- \.\.\.and \d+ more/);
+});
+
+test('changeSetFromEnv reads the event and asks git only for commit ids from it', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spectra-changes-'));
+  const eventFile = path.join(dir, 'event.json');
+  const base = 'a'.repeat(40), head = 'b'.repeat(40);
+  fs.writeFileSync(eventFile, JSON.stringify({ pull_request: { title: 'Fix the banner\nbody text', base: { sha: base }, head: { sha: head } } }));
+  const env = { GITHUB_ACTIONS: 'true', GITHUB_EVENT_PATH: eventFile };
+  const calls: string[][] = [];
+  const git = (args: string[]) => {
+    calls.push(args);
+    return args[0] === 'diff' ? 'package.json\nsrc/a.ts\n' : 'first\nsecond\n';
+  };
+  assert.deepEqual(changeSetFromEnv(env, git), { title: 'Fix the banner', files: ['package.json', 'src/a.ts'], commits: ['first', 'second'] });
+  assert.deepEqual(calls[0], ['diff', '--name-only', `${base}...${head}`]);
+
+  // a shallow clone: git fails, the title is still used
+  const failing = () => { throw new Error('bad object'); };
+  assert.deepEqual(changeSetFromEnv(env, failing), { title: 'Fix the banner', files: undefined, commits: undefined });
+
+  // anything but a commit id never reaches git
+  calls.length = 0;
+  fs.writeFileSync(eventFile, JSON.stringify({ merge_group: { head_commit: { message: 'Queue head' }, base_sha: '--output=/tmp/x', head_sha: head } }));
+  assert.deepEqual(changeSetFromEnv(env, git), { title: 'Queue head' });
+  assert.equal(calls.length, 0);
+
+  assert.equal(changeSetFromEnv({}, git), undefined, 'outside GitHub Actions');
+  fs.writeFileSync(eventFile, JSON.stringify({ schedule: '0 6 * * *' }));
+  assert.equal(changeSetFromEnv(env, git), undefined, 'a scheduled run has no change set');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('explainClusters sends change context by default; SPECTRA_AI_CHANGE_CONTEXT=off removes it', async () => {
+  const prompts: string[] = [];
+  const fetchImpl: FetchLike = async (_url, init) => {
+    prompts.push(JSON.parse(init.body).messages[0].content);
+    return { ok: true, status: 200, text: async () => JSON.stringify({ content: [{ type: 'text', text: '{"summary":"S","likelyCause":"C","suggestedFix":"F","category":"environment","confidence":0.6}' }] }) };
+  };
+  const tests = runWithSharedCause();
+  const byId = new Map(tests.map((t) => [t.id, t]));
+  const changes = { title: 'Bump matrix-js-sdk', files: ['package.json'] };
+  await explainClusters(clusterFailures(tests), byId, { ...aiOpts, maxClusters: 3, changes }, {}, fetchImpl);
+  assert.ok(prompts.every((p) => p.includes('Changes under test in this run:\nTitle: Bump matrix-js-sdk') && p.includes('Run context:')));
+  assert.ok(prompts.every((p) => p.indexOf('Changes under test') < p.indexOf('Run context:')), 'change context comes first');
+  assert.equal(aiOptionsFromEnv({ ANTHROPIC_API_KEY: 'k' })!.changeContext, true);
+  const off = aiOptionsFromEnv({ ANTHROPIC_API_KEY: 'k', SPECTRA_AI_CHANGE_CONTEXT: 'off' })!;
+  assert.equal(off.changeContext, false);
+  prompts.length = 0;
+  await explainClusters(clusterFailures(tests), byId, { ...aiOpts, maxClusters: 3, changes, changeContext: false }, {}, fetchImpl);
+  assert.ok(prompts.every((p) => !p.includes('Changes under test')));
 });
 
 test('explainClusters calls once per group, caches, caps calls and never throws', async () => {
