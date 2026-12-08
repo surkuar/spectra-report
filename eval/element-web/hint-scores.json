@@ -1359,6 +1359,618 @@
         "G3 SDK companion groups (47819428091): wrong 0 -> 8 of 27. With the change list, several hints blame an in-PR change or call the MemoryCryptoStore group unrelated, instead of the shared SDK cause from the run context. force_verification (c-cc6034fe35) partial -> wrong in all 3.",
         "G7 (6-pixel real regression): 2 of 3 with-context hints name the TimelinePanel change; 1 still says noise / regenerate the baseline (finding 10).",
         "Generic timeout (G1) and knock overlay (G0): no change."
+      ],
+      "revisions": [
+        {
+          "name": "pass 2: shared cause first + \"name a change only if it touches what this test exercises\"",
+          "runs": [
+            47819428091,
+            47807781141,
+            47868093197,
+            47842364042
+          ],
+          "cost": {
+            "calls": 78,
+            "usd": 0.04698
+          },
+          "scores": {
+            "c-eac5f9a787/47819428091": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-054e78752d/47819428091": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-4d7ba7ee6f/47819428091": [
+              "right",
+              "right",
+              "wrong"
+            ],
+            "c-7f59a0e71b/47819428091": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-557ce90c23/47819428091": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-51f0845fbf/47819428091": [
+              "right",
+              "partial",
+              "partial"
+            ],
+            "c-1fb8eda973/47819428091": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-6453ad052c/47819428091": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-cc6034fe35/47819428091": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-5c63cc7394/47819428091": [
+              "right",
+              "partial",
+              "right"
+            ],
+            "c-1bdada956d/47807781141": [
+              "partial",
+              "partial",
+              "partial"
+            ],
+            "c-4ff7dabc8d/47807781141": [
+              "partial",
+              "partial",
+              "partial"
+            ],
+            "c-d9d45f62a5/47807781141": [
+              "partial",
+              "partial",
+              "partial"
+            ],
+            "c-5845287f84/47868093197": [
+              "wrong",
+              "partial",
+              "partial"
+            ],
+            "c-2fc198cda1/47868093197": [
+              "partial",
+              "partial",
+              "partial"
+            ],
+            "c-a4325c4dd5/47868093197": [
+              "partial",
+              "right",
+              "partial"
+            ],
+            "c-9adac9a21b/47868093197": [
+              "right",
+              "partial",
+              "right"
+            ],
+            "c-02872cb200/47868093197": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-28a0748ebb/47842364042": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-95a5c2c381/47842364042": [
+              "wrong",
+              "wrong",
+              "wrong"
+            ],
+            "c-f47961a18a/47842364042": [
+              "right",
+              "partial",
+              "partial"
+            ]
+          },
+          "summary": {
+            "SDK run (G2+G3)": {
+              "without": {
+                "right": 24,
+                "partial": 6,
+                "wrong": 0
+              },
+              "firstPass": {
+                "right": 16,
+                "partial": 6,
+                "wrong": 8
+              },
+              "secondPass": {
+                "right": 26,
+                "partial": 3,
+                "wrong": 1
+              }
+            },
+            "file size (G4)": {
+              "without": {
+                "right": 0,
+                "partial": 9,
+                "wrong": 0
+              },
+              "firstPass": {
+                "right": 0,
+                "partial": 6,
+                "wrong": 3
+              },
+              "secondPass": {
+                "right": 0,
+                "partial": 9,
+                "wrong": 0
+              }
+            },
+            "UI-PR screenshots (G5)": {
+              "without": {
+                "right": 4,
+                "partial": 9,
+                "wrong": 2
+              },
+              "firstPass": {
+                "right": 14,
+                "partial": 1,
+                "wrong": 0
+              },
+              "secondPass": {
+                "right": 6,
+                "partial": 8,
+                "wrong": 1
+              }
+            },
+            "banner bump (G8)": {
+              "without": {
+                "right": 3,
+                "partial": 3,
+                "wrong": 3
+              },
+              "firstPass": {
+                "right": 8,
+                "partial": 1,
+                "wrong": 0
+              },
+              "secondPass": {
+                "right": 4,
+                "partial": 2,
+                "wrong": 3
+              }
+            },
+            "all": {
+              "without": {
+                "right": 31,
+                "partial": 27,
+                "wrong": 5
+              },
+              "firstPass": {
+                "right": 38,
+                "partial": 14,
+                "wrong": 11
+              },
+              "secondPass": {
+                "right": 36,
+                "partial": 22,
+                "wrong": 5
+              }
+            }
+          },
+          "notes": [
+            "Fixed the SDK companion regression but the model then argued real causes away: \"the UserMenu edits don't touch the room list menu\", \"the motion bump is unlikely to hide text\". Rejected."
+          ]
+        },
+        {
+          "name": "pass 3 (committed wording): shared cause first + \"a dependency update or a shared style change can affect any page; an unrelated feature file is not a cause just because it changed\"",
+          "runs": [
+            47819428091,
+            47807781141,
+            47868093197,
+            47842364042
+          ],
+          "cost": {
+            "calls": 78,
+            "inPerCall": 2122,
+            "outPerCall": 714,
+            "usd": 0.04442,
+            "hitMax": 0
+          },
+          "scores": {
+            "c-eac5f9a787/47819428091": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-054e78752d/47819428091": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-4d7ba7ee6f/47819428091": [
+              "wrong",
+              "right",
+              "right"
+            ],
+            "c-7f59a0e71b/47819428091": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-557ce90c23/47819428091": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-51f0845fbf/47819428091": [
+              "right",
+              "partial",
+              "wrong"
+            ],
+            "c-1fb8eda973/47819428091": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-6453ad052c/47819428091": [
+              "right",
+              "wrong",
+              "partial"
+            ],
+            "c-cc6034fe35/47819428091": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-5c63cc7394/47819428091": [
+              "partial",
+              "partial",
+              "right"
+            ],
+            "c-1bdada956d/47807781141": [
+              "wrong",
+              "wrong",
+              "wrong"
+            ],
+            "c-4ff7dabc8d/47807781141": [
+              "partial",
+              "partial",
+              "partial"
+            ],
+            "c-d9d45f62a5/47807781141": [
+              "partial",
+              "partial",
+              "partial"
+            ],
+            "c-5845287f84/47868093197": [
+              "partial",
+              "partial",
+              "right"
+            ],
+            "c-2fc198cda1/47868093197": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-a4325c4dd5/47868093197": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-9adac9a21b/47868093197": [
+              "right",
+              "partial",
+              "right"
+            ],
+            "c-02872cb200/47868093197": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-28a0748ebb/47842364042": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-95a5c2c381/47842364042": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-f47961a18a/47842364042": [
+              "right",
+              "right",
+              "partial"
+            ]
+          },
+          "summary": {
+            "SDK run (G2+G3)": {
+              "without": {
+                "right": 24,
+                "partial": 6,
+                "wrong": 0
+              },
+              "pass1": {
+                "right": 16,
+                "partial": 6,
+                "wrong": 8
+              },
+              "pass2": {
+                "right": 26,
+                "partial": 3,
+                "wrong": 1
+              },
+              "pass3": {
+                "right": 23,
+                "partial": 4,
+                "wrong": 3
+              }
+            },
+            "file size (G4)": {
+              "without": {
+                "right": 0,
+                "partial": 9,
+                "wrong": 0
+              },
+              "pass1": {
+                "right": 0,
+                "partial": 6,
+                "wrong": 3
+              },
+              "pass2": {
+                "right": 0,
+                "partial": 9,
+                "wrong": 0
+              },
+              "pass3": {
+                "right": 0,
+                "partial": 6,
+                "wrong": 3
+              }
+            },
+            "UI-PR screenshots (G5)": {
+              "without": {
+                "right": 4,
+                "partial": 9,
+                "wrong": 2
+              },
+              "pass1": {
+                "right": 14,
+                "partial": 1,
+                "wrong": 0
+              },
+              "pass2": {
+                "right": 6,
+                "partial": 8,
+                "wrong": 1
+              },
+              "pass3": {
+                "right": 12,
+                "partial": 3,
+                "wrong": 0
+              }
+            },
+            "banner bump (G8)": {
+              "without": {
+                "right": 3,
+                "partial": 3,
+                "wrong": 3
+              },
+              "pass1": {
+                "right": 8,
+                "partial": 1,
+                "wrong": 0
+              },
+              "pass2": {
+                "right": 4,
+                "partial": 2,
+                "wrong": 3
+              },
+              "pass3": {
+                "right": 8,
+                "partial": 1,
+                "wrong": 0
+              }
+            },
+            "all": {
+              "without": {
+                "right": 31,
+                "partial": 27,
+                "wrong": 5
+              },
+              "pass1": {
+                "right": 38,
+                "partial": 14,
+                "wrong": 11
+              },
+              "pass2": {
+                "right": 36,
+                "partial": 22,
+                "wrong": 5
+              },
+              "pass3": {
+                "right": 43,
+                "partial": 14,
+                "wrong": 6
+              }
+            }
+          },
+          "notes": [
+            "Tuned on these 4 runs, so optimistic. The file-size screenshot (c-1bdada956d) is wrong again in all 3: the shared-style sentence brings back the theme/avatar CSS blame. 3 SDK companion hints still call the MemoryCryptoStore group unrelated."
+          ]
+        },
+        {
+          "name": "pass 3 on the 6 held-out runs (not used to tune the wording)",
+          "runs": [
+            47873741609,
+            47808171064,
+            47817113683,
+            47869729693,
+            47843992067,
+            47811927082
+          ],
+          "cost": {
+            "calls": 51,
+            "inPerCall": 1882,
+            "outPerCall": 681,
+            "usd": 0.02697,
+            "hitMax": 0
+          },
+          "scores": {
+            "c-5845287f84/47873741609": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-2fc198cda1/47873741609": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-a4325c4dd5/47873741609": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-9adac9a21b/47873741609": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-02872cb200/47873741609": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-02872cb200/47808171064": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-f9af123b39/47808171064": [
+              "wrong",
+              "wrong",
+              "wrong"
+            ],
+            "c-04769cd523/47817113683": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-a55b45aa63/47869729693": [
+              "right",
+              "right",
+              "right"
+            ],
+            "c-28a0748ebb/47843992067": [
+              "right",
+              "partial",
+              "right"
+            ],
+            "c-95a5c2c381/47843992067": [
+              "wrong",
+              "wrong",
+              "wrong"
+            ],
+            "c-f47961a18a/47843992067": [
+              "partial",
+              "partial",
+              "partial"
+            ],
+            "c-996473e059/47811927082": [
+              "partial",
+              "partial",
+              "partial"
+            ]
+          },
+          "summary": {
+            "groups": 13,
+            "without": {
+              "right": 7,
+              "partial": 23,
+              "wrong": 9
+            },
+            "pass1": {
+              "right": 25,
+              "partial": 7,
+              "wrong": 7
+            },
+            "pass3": {
+              "right": 26,
+              "partial": 7,
+              "wrong": 6
+            },
+            "bySample": {
+              "without": [
+                {
+                  "right": 3,
+                  "partial": 7,
+                  "wrong": 3
+                },
+                {
+                  "right": 2,
+                  "partial": 9,
+                  "wrong": 2
+                },
+                {
+                  "right": 2,
+                  "partial": 7,
+                  "wrong": 4
+                }
+              ],
+              "pass1": [
+                {
+                  "right": 9,
+                  "partial": 2,
+                  "wrong": 2
+                },
+                {
+                  "right": 8,
+                  "partial": 2,
+                  "wrong": 3
+                },
+                {
+                  "right": 8,
+                  "partial": 3,
+                  "wrong": 2
+                }
+              ],
+              "pass3": [
+                {
+                  "right": 9,
+                  "partial": 2,
+                  "wrong": 2
+                },
+                {
+                  "right": 8,
+                  "partial": 3,
+                  "wrong": 2
+                },
+                {
+                  "right": 9,
+                  "partial": 2,
+                  "wrong": 2
+                }
+              ]
+            }
+          },
+          "notes": [
+            "Gains hold: 26/7/6 vs pass 1 25/7/7 vs run context only 7/23/9 (right/partial/wrong, 13 groups x 3).",
+            "6-pixel real regression (G7): right in all 3 samples; none calls it noise.",
+            "No held-out run has an SDK-style shared cause, so the shared-cause rule is only tested on 47819428091.",
+            "Merge-queue run 47843992067 unchanged: the motion bump is outside base_sha..head_sha."
+          ]
+        }
       ]
     }
   ]

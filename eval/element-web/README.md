@@ -162,7 +162,24 @@ Per failure group (34 scored groups; the most common verdict across its runs, ti
 - **It can mislead.** The file-size screenshot (c-1bdada956d) goes partial → wrong in all 3: the hints blame avatar CSS from the change list, and none names the changed sample file `matrix-org-client-versions.json`, though it was listed. In the vNext SDK run the companion groups go from 0 to 8 wrong of 27: several hints blame an in-PR change or call the MemoryCryptoStore group unrelated, dropping the shared cause the run context gave them.
 - **Unchanged:** the generic knock timeout (wrong), the knock overlay (partial). The 6-pixel real regression improves (2 of 3 name the TimelinePanel change) but 1 sample still says to regenerate the baseline (finding 10).
 - **Cost:** about +410 input and +80 output tokens per call: $0.058 → $0.069 for 129 calls (+18%). No reply reached `max_tokens`.
-- **Before merging:** the instruction should rank a cause shared by several groups in the run above a loosely related file in the change list, then the SDK run should be re-measured. Same single reviewer, not blind to condition. Per-hint scores: the third entry in `experiments` in [`hint-scores.json`](hint-scores.json). Raw output: `el/runs/<run>/hints-chg-base-<n>.txt`, `hints-chg-<n>.txt`, `el/usage-chg-base.jsonl` and `el/usage-chg.jsonl`.
+- **Caveat:** same single reviewer, not blind to condition.
+
+**Rewording the instruction.** The table above uses the first wording. Two more wordings were tried on 4 of the runs (the SDK run, the file-size PR, a UI-change run and the in-range banner run: 21 groups, 3 samples each). The third was then checked on the other 6 runs, which were not used to tune it.
+
+| Right / partial / wrong | Run context only | Wording 1 | Wording 2 | **Wording 3** |
+|---|---|---|---|---|
+| SDK run, 10 groups | 24 / 6 / 0 | 16 / 6 / 8 | 26 / 3 / 1 | 23 / 4 / 3 |
+| File-size PR, 3 groups | 0 / 9 / 0 | 0 / 6 / 3 | 0 / 9 / 0 | 0 / 6 / 3 |
+| UI-change screenshots, 5 groups | 4 / 9 / 2 | 14 / 1 / 0 | 6 / 8 / 1 | 12 / 3 / 0 |
+| Banner, bump in range, 3 groups | 3 / 3 / 3 | 8 / 1 / 0 | 4 / 2 / 3 | 8 / 1 / 0 |
+| **Tuning runs, 21 groups** | 31 / 27 / 5 | 38 / 14 / 11 | 36 / 22 / 5 | **43 / 14 / 6** |
+| **Held-out runs, 13 groups** | 7 / 23 / 9 | 25 / 7 / 7 | | **26 / 7 / 6** |
+
+- **Wording 2** added "lead with a cause shared across the run" and "name a change only if it touches what this test exercises". The first rule fixed the SDK run. The second made the model argue real causes away ("the motion bump is unlikely to hide text"), so it was dropped.
+- **Wording 3 (committed)** keeps the shared-cause rule and says instead that a dependency update or a shared style change can affect any page, while an unrelated feature file is not a cause just because it changed.
+- **Held-out:** the gains hold (right 7 → 26 of 39, wrong 9 → 6). The 6-pixel real regression is right in all 3 samples; none calls it noise.
+- **Still open:** the file-size screenshot is wrong in all 3 samples again (the shared-style sentence brings back the theme CSS blame), and 3 SDK companion hints still call the shared group unrelated. No held-out run has a shared cause like the SDK run, so that rule is tested on one run only.
+- **Cost:** wording 3 used about 1,900 to 2,100 input and 700 output tokens per call; $0.044 for 78 calls and $0.027 for 51. No reply reached `max_tokens`. Per-hint scores: the third entry in `experiments` in [`hint-scores.json`](hint-scores.json), with wordings 2 and 3 under `revisions`. Raw output: `el/runs/<run>/hints-chg-base-<n>.txt`, `hints-chg-<n>.txt`, `hints-chg2-<n>.txt`, `hints-chg3-<n>.txt` and the matching `el/usage-chg*.jsonl`.
 
 ## Product findings
 
@@ -176,7 +193,7 @@ Per failure group (34 scored groups; the most common verdict across its runs, ti
 | 6 | Mass failures: with `ai-max-groups` = 10, runs with 73 or 12 groups leave most groups without a hint. The ranking (by failed tests) still sends the largest groups first. | By design. Note it in the write-up. |
 | 7 | Thinking tokens count against `max_tokens`. Haiku 5.5 used up to 543 thinking tokens per hint and thought on 83 of 101 calls. At Spectra's `max_tokens: 700`, 6 of 101 replies (6%) would stop mid-JSON (`stop_reason: max_tokens`): 1 did in the first batch, and 5 more in the second batch used 700 to 799 tokens under the raised limit. Those groups would get no hint, and the only error was a JSON parse failure. | Fixed in PR [#36](https://github.com/surkuar/spectra-report/pull/36): limit 1500 (no reply reached it), and a cut-off reply now reports `AI reply was cut off at max_tokens (1500)`. |
 | 8 | Each group is explained alone. When one large group has the real cause (an SDK removal, a blocking toast), the smaller groups from the same run get guessed causes: 14 of 18 hints wrong in the vNext runs. | Fixed in PR [#37](https://github.com/surkuar/spectra-report/pull/37), on by default: the prompt carries the run's other groups with each one's most specific evidence line. The prototype scored wrong 16 → 3 and right 3 → 17 on 31 hints, for +13% cost. Re-measured on the merged build with 3 samples: right 23 to 27 and wrong 1 to 2 of 31, and the Firefox toast misattribution is fixed (see "Re-run: run context as shipped"). |
-| 9 | The prompt has no change-set context (PR title, changed files, dependency updates). Failures caused by the change under test, such as a Renovate bump or a UI change, are blamed on copy, timing or the environment. | Built on branch `feat/ai-change-context`, measured (see "Experiment: change context"): right 12–13 → 20–22 of 34, with big gains on UI-change screenshots and the in-range dependency bump. Not merged yet: it pulls some SDK companion groups away from their shared cause, and in merge-queue runs it misses changes merged ahead. |
+| 9 | The prompt has no change-set context (PR title, changed files, dependency updates). Failures caused by the change under test, such as a Renovate bump or a UI change, are blamed on copy, timing or the environment. | Built on branch `feat/ai-change-context`, measured (see "Experiment: change context"). With the final wording: right 31 → 43 of 63 on the tuning runs and 7 → 26 of 39 on held-out runs, with big gains on UI-change screenshots and the in-range dependency bump. Known gaps: merge-queue runs miss changes merged ahead, the file-size screenshot is blamed on CSS, and a few SDK companion hints drop the shared cause. |
 | 10 | Screenshot diffs reach the model as pixel counts only. Hints default to "rendering noise, mask or regenerate the baseline", which would hide a real regression (PR #36198's 6-pixel diff). | Open: proposal. Tell the model the diff region and whether the PR touched related CSS or components, or tell it not to recommend regenerating a baseline without checking the diff. |
 
 ## Next steps (in order)
@@ -185,9 +202,9 @@ Done: PRs #34 to #37 merged; exact AI cost measured (101 calls, 24 runs, $0.039)
 
 To repeat the re-run: from `el/`, run `npm install`, set `ANTHROPIC_API_KEY` in the terminal session only, then `node bin/hint.mjs runs/<id>/spectra-results/run.json --spectra-context --call --usage usage-ctx-merged.jsonl` for each run and sample.
 
-1. **Second scorer.** A person re-scores, blind, the 65 scored hints, the 93 from the run-context re-run and the 204 from the change-context experiment, and reports agreement with [`hint-scores.json`](hint-scores.json).
+1. **Second scorer.** A person re-scores, blind, the 65 scored hints, the 93 from the run-context re-run and the 204 from the change-context experiment (plus the 102 from wordings 2 and 3 and the held-out check), and reports agreement with [`hint-scores.json`](hint-scores.json).
 2. **Measure triage time.** Pick 10 groups that have a known fix. For each, time (a) the raw Playwright HTML report from the run, then (b) the Spectra report, measuring how long it takes to name the cause. Counterbalance the order across people. Report the median for each and the paired difference.
-3. **Finish finding 9:** make the change-context instruction defer to a cause shared across the run, re-measure run 47819428091, then open the PR.
+3. **Finding 9:** open the PR for `feat/ai-change-context`. Later: for `merge_group` runs, diff against the merge base with the target branch so changes queued ahead are included.
 4. **Next product changes**, each tested the same way as finding 8: finding 10 (no "regenerate the baseline" without checking the diff), finding 3 (shared AI cache), finding 4 (record `usage` in the report).
 5. **Later:** re-check the 36 unverifiable hints as Element closes those flaky issues (`gh issue list -R element-hq/element-web --label Z-Flaky-Test --state closed`).
 
