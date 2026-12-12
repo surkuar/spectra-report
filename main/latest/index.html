@@ -672,7 +672,9 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
   function attachmentCard(a) {
     var p = safePath(a.path);
     var name = h('div', { class: 'n' }, h('span', { text: a.name }), p ? h('a', { href: p, download: '', text: 'Download' }) : null);
-    if (p && /^image\//.test(a.contentType)) return h('div', { class: 'att' }, name, h('a', { href: p, target: '_blank', rel: 'noopener' }, h('img', { src: p, alt: a.name, loading: 'lazy' })));
+    // Raster images only: an SVG or HTML file would run its scripts on the shared Pages origin, so
+    // the generator saves those under a .txt name and they are offered as a download instead.
+    if (p && /^image\//.test(a.contentType) && /\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(p)) return h('div', { class: 'att' }, name, h('a', { href: p, target: '_blank', rel: 'noopener' }, h('img', { src: p, alt: a.name, loading: 'lazy' })));
     if (p && /^video\//.test(a.contentType)) return h('div', { class: 'att' }, name, h('video', { src: p, controls: true, preload: 'metadata' }));
     if (p && (a.name === 'trace' || /trace/.test(a.name)) && /zip/.test(a.contentType)) {
       var body = h('div', { class: 'body' });
