@@ -106,11 +106,19 @@ Reports are published at:
 
 ### Redaction
 
-Before the report is written, Spectra masks secrets in error messages, stacks, code snippets, step titles and errors, stdout/stderr, inline text attachments and annotations: bearer tokens, `Authorization` headers, Anthropic, OpenAI, GitHub, AWS and Slack keys, JWTs, passwords in URLs and `key=value`, private keys and email addresses. The same text is what the PR comment, the job summary and the AI prompt see.
+Before the report is written, Spectra masks secrets in error messages, stacks, code snippets, step titles and errors, stdout/stderr, inline text attachments and annotations: bearer tokens, `Authorization` and `Cookie`/`Set-Cookie` headers, `x-api-key`-style token headers, Anthropic, OpenAI, GitHub, AWS and Slack keys, JWTs, Azure storage keys, session, token, OAuth code and signature query parameters (presigned S3/GCS URLs, Azure SAS), passwords in URLs and `key=value`, private keys and email addresses. The same text is what the PR comment, the job summary and the AI prompt see.
 
 It cannot mask **screenshots, videos or traces**, and it only knows common secret formats: a value typed with `fill()` shows up in a step title as it is. Keep real credentials out of test output, and rotate any secret that has appeared in a published report (old runs stay in the history of the `gh-pages` branch).
 
 To turn masking off, use `redact: false` (Action), `--no-redact` (CLI) or `SPECTRA_REDACT=off`.
+
+### Attachments on a shared origin
+
+All of an owner's Pages sites share one origin (`https://<owner>.github.io`). An HTML or SVG file opened there could run scripts against every one of those sites, so Spectra saves HTML, SVG and other active attachment types with a `.txt` suffix: they open as source text or download instead of running. Screenshots, videos, traces, JSON and plain text keep their names.
+
+### Output folders
+
+`spectra generate` and the reporter delete and rebuild their output folder on every run. To keep a typo from deleting real files, they write a `.spectra-output` marker file into the folder and refuse to clear a folder that is a filesystem root, your home folder, the current folder or one of its parents, a git repository, or a non-empty folder without the marker.
 
 ---
 

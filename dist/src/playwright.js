@@ -8,7 +8,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { detectCi, runIdFromEnv, sha1, stripAnsi, testId } from './util.js';
+import { detectCi, inertFileName, prepareOutputDir, runIdFromEnv, sha1, stripAnsi, testId } from './util.js';
 const EXT = {
     'image/png': '.png',
     'image/jpeg': '.jpg',
@@ -17,7 +17,6 @@ const EXT = {
     'application/zip': '.zip',
     'text/plain': '.txt',
     'application/json': '.json',
-    'text/html': '.html',
 };
 class SpectraReporter {
     outDir;
@@ -38,7 +37,8 @@ class SpectraReporter {
         this.config = config;
         this.suite = suite;
         this.startedAt = new Date();
-        fs.rmSync(this.outDir, { recursive: true, force: true });
+        // Older versions wrote no marker file, but always created attachments/.
+        prepareOutputDir(this.outDir, ['attachments']);
         fs.mkdirSync(path.join(this.outDir, 'attachments'), { recursive: true });
     }
     async onEnd(result) {
@@ -120,8 +120,10 @@ class SpectraReporter {
         return undefined;
     }
     writeBlob(buf, contentType, hint) {
-        const ext = EXT[contentType] ?? (path.extname(hint) || '.bin');
-        const name = `${sha1(buf).slice(0, 20)}${ext}`;
+        // Reports are served from a shared origin (GitHub Pages): HTML, SVG and other active types
+        // are saved under an inert name so opening one shows its source instead of running it.
+        const ext = EXT[contentType] ?? (path.extname(hint).toLowerCase() || '.bin');
+        const name = inertFileName(`${sha1(buf).slice(0, 20)}${ext}`);
         const target = path.join(this.outDir, 'attachments', name);
         if (!fs.existsSync(target))
             fs.writeFileSync(target, buf);

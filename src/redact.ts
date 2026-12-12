@@ -13,6 +13,17 @@ const DEFAULT_PATTERNS: [RegExp, string][] = [
   [/\b(AKIA|ASIA)[A-Z0-9]{16}\b/g, '<AWS_KEY>'],
   [/\bxox[abprs]-[A-Za-z0-9-]{10,}/g, '<SLACK_TOKEN>'],
   [/(\/\/[^/\s:@]+:)[^@\s/]+@/g, '$1<REDACTED>@'],
+  // Cookie / Set-Cookie headers: everything after the header name, when it looks like name=value.
+  [/\b(set-cookie|cookie)(["']?\s*:\s*["']?)[^=\s;"']+=[^\r\n"']*/gi, '$1$2<REDACTED>'],
+  // Session, token and signature query parameters (OAuth codes, presigned S3/GCS URLs, Azure SAS).
+  [
+    /([?&](?:token|access_token|id_token|refresh_token|auth|session|session_?id|sid|sig|signature|code|key|api_?key|x-amz-signature|x-amz-credential|x-amz-security-token|x-goog-signature|x-goog-credential)=)[^&#\s"'<>]+/gi,
+    '$1<REDACTED>',
+  ],
+  // Azure storage / service bus connection strings.
+  [/\b(AccountKey|SharedAccessKey|SharedAccessSignature)=[^;\s"']+/gi, '$1=<REDACTED>'],
+  // Token headers (x-api-key, api-key and Azure api-key are covered by api[_-]?key below).
+  [/\b((?:x-)?(?:auth|access|csrf|xsrf|session)-token|ocp-apim-subscription-key|x-goog-api-key)(["']?\s*[:=]\s*)["']?[^\s"',}&]+/gi, '$1$2<REDACTED>'],
   [/\b(password|passwd|pwd|secret|api[_-]?key|access[_-]?token|client[_-]?secret)(["']?\s*[:=]\s*)["']?[^\s"',}&]+/gi, '$1$2<REDACTED>'],
   [/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '<EMAIL>'],
 ];

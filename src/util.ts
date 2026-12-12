@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { CiInfo, Stats, TestCase } from './types.js';
 
 export const VERSION = '0.2.0';
@@ -70,4 +73,60 @@ export function runIdFromEnv(env: NodeJS.ProcessEnv = process.env, startedAt = n
 
 export function truncate(s: string, max: number): string {
   return s.length <= max ? s : s.slice(0, Math.max(0, max - 1)) + '…';
+}
+
+/** File Spectra writes into every folder it creates, so it knows the folder is its own to clear. */
+export const OUTPUT_MARKER = '.spectra-output';
+
+/**
+ * Empties `dir` (creating it if needed) and marks it as Spectra's own. Refuses, with an error,
+ * a folder that is clearly not ours to delete: a filesystem root, the home folder, the current
+ * folder or a parent of it, a git repository, or a folder that is not empty and was not written
+ * by Spectra (no marker file, and not a report or results folder from an older version).
+ * `legacy` lists files whose presence marks a folder written by a version without the marker.
+ */
+export function prepareOutputDir(dir: string, legacy: string[] = [], cwd = process.cwd()): string {
+  const abs = path.resolve(dir);
+  const same = (a: string, b: string) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+  const refuse = (why: string): never => {
+    throw new Error(`spectra: refusing to delete the output folder ${abs}: ${why}. Choose a dedicated folder, e.g. ./spectra-report.`);
+  };
+  if (same(abs, path.parse(abs).root)) refuse('it is a filesystem root');
+  if (same(abs, path.resolve(os.homedir()))) refuse('it is your home folder');
+  const here = path.resolve(cwd);
+  const rel = path.relative(abs, here);
+  if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) refuse('it is the current folder or contains it');
+  if (fs.existsSync(abs)) {
+    if (!fs.statSync(abs).isDirectory()) refuse('it is a file');
+    if (fs.existsSync(path.join(abs, '.git'))) refuse('it is a git repository');
+    const entries = fs.readdirSync(abs);
+    const ours = entries.includes(OUTPUT_MARKER) || (legacy.length > 0 && legacy.every((f) => fs.existsSync(path.join(abs, f))));
+    if (entries.length && !ours) refuse(`it is not empty and has no ${OUTPUT_MARKER} file, so Spectra did not create it`);
+    fs.rmSync(abs, { recursive: true, force: true });
+  }
+  fs.mkdirSync(abs, { recursive: true });
+  fs.writeFileSync(path.join(abs, OUTPUT_MARKER), 'Written by spectra-report. This folder is deleted and rebuilt on every run.\n');
+  return abs;
+}
+
+/** True when `child` is `parent` or inside it. */
+export function isInside(child: string, parent: string): boolean {
+  const rel = path.relative(path.resolve(parent), path.resolve(child));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+/**
+ * Attachment file extensions that a static host (GitHub Pages) serves as passive content.
+ * Anything else, notably .html, .svg and .xml, would run its scripts on the Pages origin when
+ * opened, and that origin is shared by all of the owner's Pages sites.
+ */
+const PASSIVE_EXT = new Set([
+  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.bmp',
+  '.webm', '.mp4', '.ogg', '.zip', '.gz', '.pdf',
+  '.txt', '.log', '.json', '.csv', '.md', '.bin',
+]);
+
+/** File name for an attachment in a published report: active types get a `.txt` suffix. */
+export function inertFileName(name: string): string {
+  return PASSIVE_EXT.has(path.extname(name).toLowerCase()) ? name : `${name}.txt`;
 }

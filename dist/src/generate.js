@@ -8,7 +8,7 @@ import { changeSetFromEnv } from './changes.js';
 import { importJUnit } from './importers/junit.js';
 import { redactTest } from './redact.js';
 import { renderSummary } from './summary.js';
-import { computeStats, VERSION } from './util.js';
+import { computeStats, inertFileName, isInside, prepareOutputDir, VERSION } from './util.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 export function viewerTemplatePath() {
     // dist/src/generate.js -> ../../viewer/index.html ; src/generate.ts (ts-node) -> ../viewer
@@ -33,13 +33,14 @@ function mergeRuns(runs) {
         tests: [...seen.values()],
     };
 }
+/** Copies attachments; active file types (.html, .svg) get an inert name, see inertFileName. */
 function copyDir(src, dest) {
     if (!fs.existsSync(src))
         return;
     fs.mkdirSync(dest, { recursive: true });
     for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
         const s = path.join(src, entry.name);
-        const d = path.join(dest, entry.name);
+        const d = path.join(dest, entry.isDirectory() ? entry.name : inertFileName(entry.name));
         if (entry.isDirectory())
             copyDir(s, d);
         else if (!fs.existsSync(d))
@@ -61,8 +62,13 @@ export async function generate(opts) {
     const log = opts.log ?? ((m) => console.error(m));
     const raws = [];
     const outDir = path.resolve(opts.outDir);
-    fs.rmSync(outDir, { recursive: true, force: true });
-    fs.mkdirSync(path.join(outDir, 'data'), { recursive: true });
+    // The output folder is cleared below: inputs inside it would be deleted before they are read.
+    for (const input of [...(opts.resultsDirs ?? []), ...(opts.junitFiles ?? [])]) {
+        if (isInside(input, outDir))
+            throw new Error(`spectra: ${input} is inside the output folder ${outDir}, which is cleared on every run. Use a different --out.`);
+    }
+    // Read every input before the output folder is cleared (history.json often lives in it).
+    const resultsDirs = [];
     for (const dir of opts.resultsDirs ?? []) {
         const file = path.join(dir, 'run.json');
         if (!fs.existsSync(file)) {
@@ -70,19 +76,30 @@ export async function generate(opts) {
             continue;
         }
         raws.push(JSON.parse(fs.readFileSync(file, 'utf8')));
-        copyDir(path.join(dir, 'attachments'), path.join(outDir, 'data', 'attachments'));
+        resultsDirs.push(dir);
     }
     for (const f of opts.junitFiles ?? [])
         raws.push(importJUnit(fs.readFileSync(f, 'utf8'), path.basename(f)));
+    const history = loadHistory(opts.historyFile);
+    prepareOutputDir(outDir, ['index.html', 'data/report.json']);
+    fs.mkdirSync(path.join(outDir, 'data'), { recursive: true });
+    for (const dir of resultsDirs)
+        copyDir(path.join(dir, 'attachments'), path.join(outDir, 'data', 'attachments'));
     const { run, tests } = mergeRuns(raws);
     if (opts.runName)
         run.name = opts.runName;
     // Attachment paths are relative to results dir; in the report they live under data/.
-    for (const t of tests)
-        for (const a of t.attempts)
-            for (const att of a.attachments)
-                if (att.path && !att.path.startsWith('data/'))
-                    att.path = `data/${att.path}`;
+    // Active file types were renamed by copyDir; results from older reporters may still name them.
+    for (const t of tests) {
+        for (const a of t.attempts) {
+            for (const att of a.attachments) {
+                if (!att.path)
+                    continue;
+                const p = att.path.startsWith('data/') ? att.path : `data/${att.path}`;
+                att.path = path.posix.join(path.posix.dirname(p), inertFileName(path.posix.basename(p)));
+            }
+        }
+    }
     // Before clustering, so the summary, the AI prompt and the report all see masked text.
     if (opts.redact ?? redactFromEnv()) {
         let masked = 0;
@@ -93,7 +110,6 @@ export async function generate(opts) {
     }
     else
         log('spectra: redaction is off; the report contains test output as it is');
-    const history = loadHistory(opts.historyFile);
     annotateWithHistory(tests, history);
     const clusters = clusterFailures(tests);
     const ai = opts.ai === false ? undefined : (opts.ai ?? aiOptionsFromEnv(process.env, log));
