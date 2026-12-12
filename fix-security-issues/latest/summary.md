@@ -1,6 +1,6 @@
 <!-- spectra-report -->
 ## ❌ Spectra Report: 12 passed, 8 failed, 2 flaky, 2 skipped
-**Pass rate** 63.6% · **Duration** 8s · **Commit** `16ea297` · [**Open full report →**](https://surkuar.github.io/spectra-report/fix-security-issues/50/)
+**Pass rate** 63.6% · **Duration** 8s · **Commit** `50a6026` · [**Open full report →**](https://surkuar.github.io/spectra-report/fix-security-issues/51/)
 
 ### Still failing (8)
 
@@ -15,7 +15,7 @@
 
 ### Failure groups (2)
 
-<details><summary><b>TimeoutError: locator.click: Timeout 5000ms exceeded. — getByRole\('button', { name: 'Sign in' }\)</b>: 6 failed tests</summary>
+<details><summary><b>TimeoutError: locator.click: Timeout 5000ms exceeded. — getByRole('button', { name: 'Sign in' })</b>: 6 failed tests</summary>
 
 - auth › user can sign in with valid credentials @​smoke <sub>chromium</sub>
 - auth › remember me keeps the session <sub>chromium</sub>
@@ -32,7 +32,7 @@ Call log:
 
 </details>
 
-<details><summary><b>expect\(received\).toBe\(expected\) // Object.is equality</b>: 2 failed tests</summary>
+<details><summary><b>expect(received).toBe(expected) // Object.is equality</b>: 2 failed tests</summary>
 
 - checkout › order total includes sales tax @​smoke <sub>chromium</sub>
 - checkout › order total includes sales tax @​smoke <sub>firefox</sub>
