@@ -928,3 +928,11 @@ test('summary heading names the run, so matrix reports with their own comments c
   delete report.run.name;
   assert.match(renderSummary(report), /^## ✅ Spectra Report: 1 passed/m);
 });
+
+test('summary: a failure group with more tests than the 5 examples says how many more', () => {
+  const tests = ['a', 'b', 'c', 'd', 'e', 'f'].map((x) => tc(x, 'failed', 'same boom'));
+  const report: any = { run: { id: 'r', startedAt: '', durationMs: 1 }, stats: { total: 6, passed: 0, failed: 6, flaky: 0, skipped: 0 }, tests, clusters: clusterFailures(tests) };
+  const md = renderSummary(report);
+  assert.match(md, /: 6 failed tests<\/summary>/);
+  assert.match(md, /- …and 1 more\n/);
+});
