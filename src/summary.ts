@@ -100,6 +100,7 @@ export function renderSummary(report: Report, opts: { maxRows?: number } = {}): 
       }
       const examples = c.testIds.slice(0, 5).map((id) => byId.get(id)).filter((t): t is TestCase => !!t);
       lines.push(examples.map((t) => `- ${testName(t)}`).join('\n'));
+      if (c.testIds.length > examples.length) lines.push(`- …and ${c.testIds.length - examples.length} more`);
       lines.push('', ...codeBlock(truncate(c.sampleError, 600)), '', '</details>', '');
     }
   }
