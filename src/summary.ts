@@ -20,6 +20,20 @@ export function esc(s: string): string {
     .replace(/[\r\n]+/g, ' ');
 }
 
+/**
+ * For text inside a raw HTML block (the `<details><summary>` line). GitHub does not parse
+ * markdown there, so backslash escapes would show; HTML escaping alone makes it inert.
+ */
+export function escHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/@/g, '@\u200b')
+    .replace(/[\r\n]+/g, ' ');
+}
+
 /** A fenced code block whose fence is longer than any run of backticks in the text (CommonMark). */
 export function codeBlock(text: string): string[] {
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
@@ -77,7 +91,7 @@ export function renderSummary(report: Report, opts: { maxRows?: number } = {}): 
       const badge = c.ai ? ` · ${c.ai.category} · ${Math.round(c.ai.confidence * 100)}% confidence` : '';
       const n = c.failed ?? c.testIds.length;
       const alsoFlaky = c.flaky ? ` (+${c.flaky} flaky)` : '';
-      lines.push(`<details><summary><b>${esc(truncate(c.title, 110))}</b>: ${n} failed test${n === 1 ? '' : 's'}${alsoFlaky}${badge}</summary>`, '');
+      lines.push(`<details><summary><b>${escHtml(truncate(c.title, 110))}</b>: ${n} failed test${n === 1 ? '' : 's'}${alsoFlaky}${badge}</summary>`, '');
       if (c.ai) {
         lines.push(`**AI hint:** ${esc(c.ai.summary)}`, '');
         lines.push(`**Likely cause:** ${esc(c.ai.likelyCause)}`, '');

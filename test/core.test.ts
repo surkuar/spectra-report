@@ -9,7 +9,7 @@ import { redact, redactTest } from '../src/redact.js';
 import { importJUnit, parseXml } from '../src/importers/junit.js';
 import { aiOptionsFromEnv, buildChangeContext, buildPrompt, buildRunContext, callModel, explainClusters, MAX_OUTPUT_TOKENS, parseInsight, type AiOptions, type FetchLike } from '../src/ai.js';
 import { changeSetFromEnv } from '../src/changes.js';
-import { renderSummary, COMMENT_MARKER, codeBlock, esc } from '../src/summary.js';
+import { renderSummary, COMMENT_MARKER, codeBlock, esc, escHtml } from '../src/summary.js';
 import { generate, safeJson } from '../src/generate.js';
 import type { HistoryEntry, RawRun, Status, TestCase } from '../src/types.js';
 import { inertFileName, OUTPUT_MARKER, prepareOutputDir } from '../src/util.js';
@@ -824,4 +824,14 @@ test('HTML and SVG attachments are published under an inert name (#25)', async (
   assert.deepEqual(paths, ['data/attachments/p.html.txt', 'data/attachments/i.svg.txt']);
   const files = fs.readdirSync(path.join(out, 'data', 'attachments')).sort();
   assert.deepEqual(files, ['i.svg.txt', 'p.html.txt']);
+});
+
+test('summary: group titles in the <summary> HTML line are HTML-escaped, without markdown backslashes', () => {
+  const t = tc('a', 'failed', "TimeoutError: locator.click — getByRole('button', { name: 'Sign <in>' }) @user");
+  const report: any = { run: { id: 'r', startedAt: '', durationMs: 1 }, stats: { total: 1, passed: 0, failed: 1, flaky: 0, skipped: 0 }, tests: [t], clusters: clusterFailures([t]) };
+  const line = renderSummary(report).split('\n').find((l) => l.startsWith('<details>'))!;
+  assert.ok(line.includes("getByRole('button', { name: 'Sign &lt;in&gt;' })"), line);
+  assert.ok(!line.includes('\\'), line);
+  assert.ok(!line.includes('@user'), line);
+  assert.equal(escHtml('a"b\nc'), 'a&quot;b c');
 });

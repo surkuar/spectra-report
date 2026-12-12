@@ -7,6 +7,11 @@ export declare const COMMENT_MARKER = "<!-- spectra-report -->";
  * breaks, and no @-mentions that would notify people. The result is one line.
  */
 export declare function esc(s: string): string;
+/**
+ * For text inside a raw HTML block (the `<details><summary>` line). GitHub does not parse
+ * markdown there, so backslash escapes would show; HTML escaping alone makes it inert.
+ */
+export declare function escHtml(s: string): string;
 /** A fenced code block whose fence is longer than any run of backticks in the text (CommonMark). */
 export declare function codeBlock(text: string): string[];
 export declare function renderSummary(report: Report, opts?: {
