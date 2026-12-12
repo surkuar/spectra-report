@@ -1,6 +1,6 @@
 <!-- spectra-report -->
 ## ❌ Spectra Report · Spectra demo suite: 12 passed, 8 failed, 2 flaky, 2 skipped
-**Pass rate** 63.6% · **Duration** 8s · **Commit** `c14f5f8` · [**Open full report →**](https://surkuar.github.io/spectra-report/main/57/)
+**Pass rate** 63.6% · **Duration** 6s · **Commit** `ba0dba7` · [**Open full report →**](https://surkuar.github.io/spectra-report/main/59/)
 
 ### Still failing (8)
 
@@ -22,6 +22,7 @@
 - auth › wrong password shows an error <sub>chromium</sub>
 - auth › user can sign in with valid credentials @​smoke <sub>firefox</sub>
 - auth › remember me keeps the session <sub>firefox</sub>
+- …and 1 more
 
 ```
 TimeoutError: locator.click: Timeout 5000ms exceeded.
