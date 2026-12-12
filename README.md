@@ -90,7 +90,10 @@ Reports are published at:
 | --- | --- |
 | Latest report for a branch | `https://<owner>.github.io/<repo>/<branch>/latest/` |
 | A specific run | `https://<owner>.github.io/<repo>/<branch>/<run-number>/` |
+| A named report (`report-name`) | `https://<owner>.github.io/<repo>/<branch>/<report-name>/latest/` |
 | All branches | `https://<owner>.github.io/<repo>/` |
+
+`<branch>` is the branch name in lower case with other characters turned into `-`. When that changes the name (`feature/login`, `Fix-Bug`, or a name over 80 characters), a short hash of the full name is added (`feature-login-1f2cdd33`), so two branches never share a folder. Simple names such as `main` or `release-1.2` are used as they are.
 
 > ⚠️ **A GitHub Pages site is public, even when the repository is private** (unless your organization uses GitHub Enterprise Cloud with Pages access control). Anyone with the URL can read the reports, including screenshots, videos and traces. Spectra masks secrets in error messages, logs and text attachments (see [Redaction](#redaction)), but it cannot mask images, videos or traces. For a private repo, or tests that touch real customer data, set `publish: false` and upload `spectra-report/` as a workflow artifact instead:
 >
@@ -165,6 +168,23 @@ npx spectra generate -r spectra-results-1 -r spectra-results-2
 
 In the Action: `results-dir: "spectra-results-1 spectra-results-2"`.
 
+### Matrix jobs and several workflows
+
+Reports are kept per branch, and each one is numbered by `GITHUB_RUN_NUMBER`. Matrix jobs share that number, and separate workflows count it separately, so without help they overwrite each other's report, history and PR comment (the Action warns when it does). Give each one a `report-name`:
+
+```yaml
+    strategy:
+      matrix:
+        browser: [chromium, firefox]
+    steps:
+      # ...
+      - uses: surkuar/spectra-report@v0
+        with:
+          report-name: ${{ matrix.browser }}
+```
+
+Each name gets its own folder (`<branch>/chromium/latest/`), history, flake rates and PR comment. To get **one** report for the whole matrix instead, upload each job's `spectra-results` as an artifact, then download them all in a later job and pass them to `results-dir`, as for [sharded runs](#sharded-runs).
+
 ---
 
 ## AI hints
@@ -173,7 +193,7 @@ AI is **off unless a credential is set**: an API key, or for Anthropic a keyless
 
 1. groups failures deterministically (no AI) by a normalized error signature: numbers, ids and long strings are masked, and the locator is kept;
 2. sends **one** prompt per *new* group, with the signature, up to 3 example errors, code snippets and step titles, plus a short **run context**: the run's 5 largest other groups (signature and one evidence line each), so a group whose cause shows up in another group's error (an SDK change, a build break, a blocking toast) can be linked to it; and a short **change context** in GitHub Actions: the PR title (or the merge-queue or push head commit), up to 8 commit subjects and the changed file paths, dependency manifests and lockfiles first, so a failure caused by the change under test (a dependency bump, a UI change, an edited fixture) can be traced to it. Commits and files need the commit range in the checkout (`fetch-depth: 0` in `actions/checkout`); with the default shallow checkout only the title is sent;
-3. stores the answer in `history.json` by signature, so the same failure tomorrow costs nothing;
+3. stores the answer in `history.json` by signature, so the same failure tomorrow costs nothing. A cached answer is used only with the same model and prompt version, so changing `ai-model`, or a Spectra release that changes the prompt, asks again; the 300 most recently used answers are kept;
 4. never fails your build because of AI. Errors and timeouts show on the group card instead.
 
 **Never sent:** screenshots, videos, traces, environment variables, file contents and diffs (only changed file *paths*). **Masked before sending:** bearer tokens, `Authorization` headers, Anthropic, OpenAI, GitHub, AWS and Slack keys, JWTs, passwords in URLs and `key=value`, private keys and emails.
@@ -192,6 +212,7 @@ AI is **off unless a credential is set**: an API key, or for Anthropic a keyless
 | `SPECTRA_AI_TIMEOUT_MS` | `30000` | Per-call timeout |
 | `SPECTRA_AI_RUN_CONTEXT=off` | on | Leave the run's other groups out of each prompt |
 | `SPECTRA_AI_CHANGE_CONTEXT=off` | on | Leave the PR title, commit subjects and changed file paths out of each prompt |
+| `SPECTRA_AI_REFRESH=true` / `ai-refresh` | off | Ignore cached answers for this run and ask again |
 | `SPECTRA_AI=off` | none | Force off |
 
 AI text is always labelled as a hint with a confidence score. Treat it as a starting point, not a diagnosis.
@@ -234,11 +255,12 @@ The Action fetches the OIDC token (audience `https://api.anthropic.com`, see `an
 | `results-dir` | `spectra-results` | Reporter output folder(s), space-separated |
 | `junit` | none | JUnit XML file(s) to import |
 | `report-dir` | `spectra-report` | Where the report is built on the runner |
-| `run-name` | none | Name in the report header |
+| `run-name` | none | Name in the report header and PR comment (default: `report-name`) |
+| `report-name` | none | Separate report, history and PR comment for this job: set one per matrix job or workflow (see [Matrix jobs](#matrix-jobs-and-several-workflows)) |
 | `publish` | `true` | Push to GitHub Pages |
 | `pages-branch` | `gh-pages` | Pages branch |
 | `pages-url` | `https://<owner>.github.io/<repo>` | Override for custom domains |
-| `keep-runs` | `20` | Run folders kept per branch |
+| `keep-runs` | `20` | Run folders kept per branch (per report name) |
 | `comment-on-pr` | `true` | Sticky PR comment |
 | `job-summary` | `true` | Summary on the Actions run page |
 | `redact` | `true` | Mask secrets in the report (see [Redaction](#redaction)) |

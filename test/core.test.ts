@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { clusterFailures, errorSignature, extractLocator, failureGroups, flakyGroups, normalizeLine, primaryError } from '../src/cluster.js';
-import { flakeRate, annotateWithHistory, emptyHistory, nextHistory } from '../src/history.js';
+import { flakeRate, annotateWithHistory, boundAiCache, emptyHistory, nextHistory } from '../src/history.js';
 import { redact, redactTest } from '../src/redact.js';
 import { importJUnit, parseXml } from '../src/importers/junit.js';
-import { aiOptionsFromEnv, buildChangeContext, buildPrompt, buildRunContext, callModel, explainClusters, MAX_OUTPUT_TOKENS, parseInsight, type AiOptions, type FetchLike } from '../src/ai.js';
+import { PROMPT_VERSION, aiOptionsFromEnv, buildChangeContext, buildPrompt, buildRunContext, callModel, explainClusters, MAX_OUTPUT_TOKENS, parseInsight, type AiOptions, type FetchLike } from '../src/ai.js';
 import { changeSetFromEnv } from '../src/changes.js';
 import { renderSummary, COMMENT_MARKER, codeBlock, esc, escHtml } from '../src/summary.js';
 import { generate, safeJson } from '../src/generate.js';
@@ -592,7 +592,7 @@ test('AI cache: malformed entries from history.json count as a miss', async () =
   const tests = [tc('a', 'failed', 'boom a'), tc('b', 'failed', 'other b'), tc('c', 'failed', 'third c')];
   const clusters = clusterFailures(tests);
   const [s0, s1, s2] = clusters.map((c) => c.signature);
-  const cache: Record<string, any> = { [s0]: 'not an object', [s1]: { category: 'locator' }, [s2]: { summary: 'old', category: 'bogus', confidence: 9 } };
+  const cache: Record<string, any> = { [s0]: 'not an object', [s1]: { category: 'locator' }, [s2]: { summary: 'old', category: 'bogus', confidence: 9, model: 'test-model', promptVersion: PROMPT_VERSION } };
   const r = await explainClusters(clusters, new Map(tests.map((t) => [t.id, t])), { ...aiOpts, maxClusters: 10 }, cache, fetchImpl);
   assert.equal(r.cacheHits, 1);
   assert.equal(calls, 2);
@@ -834,4 +834,97 @@ test('summary: group titles in the <summary> HTML line are HTML-escaped, without
   assert.ok(!line.includes('\\'), line);
   assert.ok(!line.includes('@user'), line);
   assert.equal(escHtml('a"b\nc'), 'a&quot;b c');
+});
+
+test('JUnit import: run start and duration come from the XML timestamps, not import time or summed tests (#11)', () => {
+  // Two suites run in parallel: 40 s of test time in 25 s of wall time.
+  const parallel = `<?xml version="1.0"?>
+  <testsuites>
+    <testsuite name="A" timestamp="2026-03-01T10:00:00Z" time="20"><testcase name="a1" time="20"/></testsuite>
+    <testsuite name="B" timestamp="2026-03-01T10:00:05Z" time="20"><testcase name="b1" time="20"/></testsuite>
+  </testsuites>`;
+  const r1 = importJUnit(parallel);
+  assert.equal(r1.run.startedAt, '2026-03-01T10:00:00.000Z');
+  assert.equal(r1.run.durationMs, 25000);
+  // The root <testsuites time> wins when present.
+  const r2 = importJUnit(`<testsuites time="1,234.5" timestamp="2026-03-02T08:00:00Z"><testsuite name="A" time="9"><testcase name="x" time="9"/></testsuite></testsuites>`);
+  assert.equal(r2.run.startedAt, '2026-03-02T08:00:00.000Z');
+  assert.equal(r2.run.durationMs, 1234500);
+  // A single suite without a timestamp: its time is the duration.
+  assert.equal(importJUnit(`<testsuite name="A" time="3.5"><testcase name="x" time="1"/><testcase name="y" time="1"/></testsuite>`).run.durationMs, 3500);
+  // No timing in the file: import time and summed test durations, as before.
+  const before = Date.now();
+  const r4 = importJUnit(`<testsuites><testsuite name="A"><testcase name="x" time="1"/><testcase name="y" time="2"/></testsuite></testsuites>`);
+  assert.ok(Date.parse(r4.run.startedAt) >= before - 1000);
+  assert.equal(r4.run.durationMs, 3000);
+});
+
+test('nextHistory forgets tests that have not run in any kept run (#9)', () => {
+  const report = (id: string, tests: TestCase[]): any => ({ run: { id, startedAt: new Date().toISOString(), durationMs: 1 }, stats: computeStatsLite(tests), tests });
+  let h = emptyHistory();
+  h = nextHistory(h, report('r1', [tc('old', 'passed'), tc('keep', 'passed')]), 50, 3);
+  for (const id of ['r2', 'r3']) h = nextHistory(h, report(id, [tc('keep', 'passed')]), 50, 3);
+  assert.ok(h.tests['old'], 'still within the last 3 runs');
+  h = nextHistory(h, report('r4', [tc('keep', 'passed')]), 50, 3);
+  assert.deepEqual(Object.keys(h.tests), ['keep']);
+  assert.equal(h.tests['keep'].length, 4);
+});
+
+function computeStatsLite(tests: TestCase[]) {
+  return { total: tests.length, passed: tests.filter((t) => t.status === 'passed').length, failed: 0, flaky: 0, skipped: 0 };
+}
+
+test('AI cache: another model or prompt version is a miss, hits are kept longest, refresh asks again (#10)', async () => {
+  let calls = 0;
+  const fetchImpl: FetchLike = async () => {
+    calls++;
+    return { ok: true, status: 200, text: async () => JSON.stringify({ content: [{ type: 'text', text: '{"summary":"new","likelyCause":"C","suggestedFix":"F","category":"timing","confidence":0.6}' }] }) };
+  };
+  const tests = [tc('a', 'failed', 'boom a'), tc('b', 'failed', 'other b'), tc('c', 'failed', 'third c'), tc('d', 'failed', 'fourth d')];
+  const clusters = clusterFailures(tests);
+  const [s0, s1, s2, s3] = clusters.map((c) => c.signature);
+  const old = { summary: 'old', likelyCause: 'C', suggestedFix: 'F', category: 'timing', confidence: 0.5 };
+  const cache: Record<string, any> = {
+    [s0]: { ...old, model: 'test-model', promptVersion: PROMPT_VERSION, lastUsed: '2026-01-01T00:00:00.000Z' },
+    [s1]: { ...old, model: 'other-model', promptVersion: PROMPT_VERSION },
+    [s2]: { ...old, model: 'test-model', promptVersion: PROMPT_VERSION - 1 },
+    [s3]: { ...old, model: 'test-model' }, // written before prompt versions existed
+  };
+  const byId = new Map(tests.map((t) => [t.id, t]));
+  const r = await explainClusters(clusters, byId, { ...aiOpts, maxClusters: 10 }, cache, fetchImpl);
+  assert.equal(r.cacheHits, 1);
+  assert.equal(calls, 3);
+  assert.deepEqual(clusters.map((c) => c.ai?.summary), ['old', 'new', 'new', 'new']);
+  // Every entry is now current and recently used; the report's copy carries no cache fields.
+  for (const k of [s0, s1, s2, s3]) {
+    assert.equal(cache[k].promptVersion, PROMPT_VERSION);
+    assert.ok(cache[k].lastUsed > '2026-01-01T00:00:00.000Z');
+  }
+  assert.equal(clusters[0].ai?.lastUsed, undefined);
+
+  // refresh: no cache hits, every group asked again.
+  calls = 0;
+  const r2 = await explainClusters(clusters, byId, { ...aiOpts, maxClusters: 10, refresh: true }, cache, fetchImpl);
+  assert.equal(r2.cacheHits, 0);
+  assert.equal(calls, 4);
+  assert.equal(aiOptionsFromEnv({ ANTHROPIC_API_KEY: 'k', SPECTRA_AI_REFRESH: 'true' })?.refresh, true);
+  assert.equal(aiOptionsFromEnv({ ANTHROPIC_API_KEY: 'k', SPECTRA_AI_REFRESH: '' })?.refresh, false);
+});
+
+test('boundAiCache evicts the least recently used signatures, not the oldest inserted (#10)', () => {
+  const cache: Record<string, any> = {};
+  // "recurring" was inserted first but used most recently.
+  cache.recurring = { summary: 'r', lastUsed: '2026-06-01T00:00:00.000Z' };
+  for (let i = 0; i < 5; i++) cache[`once${i}`] = { summary: String(i), lastUsed: `2026-01-0${i + 1}T00:00:00.000Z` };
+  cache.legacy = { summary: 'no lastUsed' };
+  const kept = boundAiCache(cache, 3);
+  assert.deepEqual(Object.keys(kept).sort(), ['once3', 'once4', 'recurring']);
+  assert.equal(boundAiCache(cache, 100), cache);
+});
+
+test('summary heading names the run, so matrix reports with their own comments can be told apart (#7)', () => {
+  const report: any = { run: { id: 'r', startedAt: '', durationMs: 1, name: 'firefox' }, stats: { total: 1, passed: 1, failed: 0, flaky: 0, skipped: 0 }, tests: [tc('a', 'passed')], clusters: [] };
+  assert.match(renderSummary(report), /^## ✅ Spectra Report · firefox: 1 passed/m);
+  delete report.run.name;
+  assert.match(renderSummary(report), /^## ✅ Spectra Report: 1 passed/m);
 });

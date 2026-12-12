@@ -36,6 +36,8 @@ export interface AiOptions {
   changeContext?: boolean;
   /** The change set to describe; `generate` fills it from the CI environment. */
   changes?: ChangeSet;
+  /** Ignore cached hints and ask again (SPECTRA_AI_REFRESH=true). New answers are cached. */
+  refresh?: boolean;
 }
 
 /** Which Anthropic credential the environment offers besides an API key, if any. */
@@ -102,8 +104,15 @@ export function aiOptionsFromEnv(
     timeoutMs: num('SPECTRA_AI_TIMEOUT_MS', 30000, 1),
     runContext: !['off', 'false', '0'].includes(str('SPECTRA_AI_RUN_CONTEXT')?.toLowerCase() ?? ''),
     changeContext: !['off', 'false', '0'].includes(str('SPECTRA_AI_CHANGE_CONTEXT')?.toLowerCase() ?? ''),
+    refresh: ['true', 'on', '1', 'yes'].includes(str('SPECTRA_AI_REFRESH')?.toLowerCase() ?? ''),
   };
 }
+
+/**
+ * Bump when the prompt or the context sent with it changes in a way that should give
+ * different answers: cached hints made with another version are asked again.
+ */
+export const PROMPT_VERSION = 2;
 
 export const SYSTEM_PROMPT = `You are a senior test automation engineer triaging failed end-to-end tests (usually Playwright).
 You get one group of failures that share the same error signature.
@@ -380,12 +389,14 @@ export interface ExplainResult {
 /**
  * A usable cached insight for this signature, or undefined. Signatures come from error
  * text, so only own keys count: "__proto__" or "constructor" must not match built-ins
- * of Object. The cache is read from history.json, so entries are checked too.
+ * of Object. The cache is read from history.json, so entries are checked too. An answer
+ * from another model or prompt version is a miss, so changing either refreshes hints.
  */
-function cachedInsight(cache: Record<string, AiInsight>, signature: string): AiInsight | undefined {
+function cachedInsight(cache: Record<string, AiInsight>, signature: string, model: string): AiInsight | undefined {
   if (!Object.prototype.hasOwnProperty.call(cache, signature)) return undefined;
   const v = cache[signature] as Partial<AiInsight> | null | undefined;
   if (!v || typeof v !== 'object') return undefined;
+  if (v.model !== model || v.promptVersion !== PROMPT_VERSION) return undefined;
   if (typeof v.summary !== 'string' && typeof v.likelyCause !== 'string') return undefined;
   return {
     summary: typeof v.summary === 'string' ? v.summary : '',
@@ -410,10 +421,16 @@ export async function explainClusters(
   log: (msg: string) => void = () => {},
 ): Promise<ExplainResult> {
   const result: ExplainResult = { calls: 0, cacheHits: 0, errors: 0 };
+  const now = new Date().toISOString();
+  // defineProperty, not `cache[key] =`: a signature such as "__proto__" must become
+  // an ordinary entry, not replace the object's prototype.
+  const store = (key: string, insight: AiInsight) =>
+    Object.defineProperty(cache, key, { value: { ...insight, cached: undefined, promptVersion: PROMPT_VERSION, lastUsed: now }, enumerable: true, writable: true, configurable: true });
   for (const c of clusters) {
-    const cached = cachedInsight(cache, c.signature);
+    const cached = opts.refresh ? undefined : cachedInsight(cache, c.signature, opts.model);
     if (cached) {
       c.ai = { ...cached, cached: true };
+      store(c.signature, cached); // marks it recently used
       result.cacheHits++;
       continue;
     }
@@ -427,9 +444,7 @@ export async function explainClusters(
       ].filter(Boolean).join('\n\n');
       const text = await callModel(buildPrompt(c, tests, opts.maxChars, opts.extraRedactions, context), opts, fetchImpl);
       c.ai = parseInsight(text, opts.model);
-      // defineProperty, not `cache[key] =`: a signature such as "__proto__" must become
-      // an ordinary entry, not replace the object's prototype.
-      Object.defineProperty(cache, c.signature, { value: { ...c.ai, cached: undefined }, enumerable: true, writable: true, configurable: true });
+      store(c.signature, c.ai);
     } catch (e) {
       result.errors++;
       c.aiError = truncate(String((e as Error)?.message ?? e), 300);

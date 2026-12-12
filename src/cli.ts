@@ -28,6 +28,7 @@ AI (optional) is enabled when ANTHROPIC_API_KEY or OPENAI_API_KEY is set, or for
   SPECTRA_AI_PROVIDER=anthropic|openai  SPECTRA_AI_MODEL=<model>  SPECTRA_AI_BASE_URL=<url>
   SPECTRA_AI_MAX_CLUSTERS=10  SPECTRA_AI_MAX_CHARS=6000  SPECTRA_AI_TIMEOUT_MS=30000
   SPECTRA_AI_RUN_CONTEXT=off  (leave the run's other groups out of each prompt)
+  SPECTRA_AI_REFRESH=true  (ignore cached AI answers for this run)
 `;
 
 function parseArgs(argv: string[]) {

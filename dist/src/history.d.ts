@@ -1,4 +1,4 @@
-import type { HistoryEntry, HistoryFile, Report, Status, TestCase } from './types.js';
+import type { AiInsight, HistoryEntry, HistoryFile, Report, Status, TestCase } from './types.js';
 export declare function emptyHistory(): HistoryFile;
 export declare function loadHistory(file?: string): HistoryFile;
 /**
@@ -10,5 +10,11 @@ export declare function loadHistory(file?: string): HistoryFile;
 export declare function flakeRate(previous: HistoryEntry[], current: Status, window?: number): number;
 /** Attach history, flake rate and new-failure flags to this run's tests. */
 export declare function annotateWithHistory(tests: TestCase[], history: HistoryFile): void;
+/**
+ * Keeps the AI cache at `max` signatures, dropping the least recently used: a failure that
+ * keeps coming back keeps its hint, a one-off loses it first. Entries without `lastUsed`
+ * (older files) count as the oldest.
+ */
+export declare function boundAiCache(cache: Record<string, AiInsight>, max?: number): Record<string, AiInsight>;
 /** History to persist after this run. */
 export declare function nextHistory(history: HistoryFile, report: Report, maxPerTest?: number, maxRuns?: number): HistoryFile;

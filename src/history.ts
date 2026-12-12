@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import type { HistoryEntry, HistoryFile, Report, Status, TestCase } from './types.js';
+import type { AiInsight, HistoryEntry, HistoryFile, Report, Status, TestCase } from './types.js';
 
 export function emptyHistory(): HistoryFile {
   return { version: 1, runs: [], tests: {}, aiCache: {} };
@@ -44,6 +44,22 @@ export function annotateWithHistory(tests: TestCase[], history: HistoryFile): vo
   }
 }
 
+/**
+ * Keeps the AI cache at `max` signatures, dropping the least recently used: a failure that
+ * keeps coming back keeps its hint, a one-off loses it first. Entries without `lastUsed`
+ * (older files) count as the oldest.
+ */
+export function boundAiCache(cache: Record<string, AiInsight>, max = 300): Record<string, AiInsight> {
+  const entries = Object.entries(cache);
+  if (entries.length <= max) return cache;
+  const order = (e: [string, AiInsight]) => (typeof e[1]?.lastUsed === 'string' ? e[1].lastUsed : '');
+  entries.sort((a, b) => (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0));
+  const out: Record<string, AiInsight> = {};
+  // defineProperty: a signature such as "__proto__" stays an ordinary key.
+  for (const [k, v] of entries.slice(-max)) Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true });
+  return out;
+}
+
 /** History to persist after this run. */
 export function nextHistory(history: HistoryFile, report: Report, maxPerTest = 50, maxRuns = 100): HistoryFile {
   const tests: Record<string, HistoryEntry[]> = { ...history.tests };
@@ -55,8 +71,12 @@ export function nextHistory(history: HistoryFile, report: Report, maxPerTest = 5
     ...history.runs.filter((r) => r.runId !== report.run.id),
     { runId: report.run.id, at: report.run.startedAt, stats: report.stats, durationMs: report.run.durationMs },
   ].slice(-maxRuns);
-  // Keep the AI cache bounded: newest 300 signatures.
-  const cacheEntries = Object.entries(history.aiCache);
-  const aiCache = Object.fromEntries(cacheEntries.slice(-300));
-  return { version: 1, runs, tests, aiCache };
+  // Forget tests that have not run in any of the kept runs: deleted, renamed or moved tests
+  // (the id includes project, file and title) would otherwise stay in the file forever.
+  const kept = new Set(runs.map((r) => r.runId));
+  for (const id of Object.keys(tests)) {
+    const last = tests[id][tests[id].length - 1];
+    if (!last || !kept.has(last.runId)) delete tests[id];
+  }
+  return { version: 1, runs, tests, aiCache: boundAiCache(history.aiCache) };
 }

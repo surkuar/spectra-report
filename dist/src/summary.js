@@ -46,7 +46,8 @@ export function renderSummary(report, opts = {}) {
     const ok = s.failed === 0;
     const rate = (passRate(s) * 100).toFixed(1);
     const lines = [COMMENT_MARKER];
-    lines.push(`## ${ok ? '✅' : '❌'} Spectra Report: ${s.passed} passed, ${s.failed} failed, ${s.flaky} flaky, ${s.skipped} skipped`);
+    const name = report.run.name ? ` · ${esc(report.run.name)}` : '';
+    lines.push(`## ${ok ? '✅' : '❌'} Spectra Report${name}: ${s.passed} passed, ${s.failed} failed, ${s.flaky} flaky, ${s.skipped} skipped`);
     const meta = [`**Pass rate** ${rate}%`, `**Duration** ${formatDuration(report.run.durationMs)}`];
     if (report.run.ci?.commit)
         meta.push(`**Commit** \`${report.run.ci.commit.slice(0, 7)}\``);

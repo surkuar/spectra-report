@@ -18,6 +18,9 @@ inputs:
   run-name:
     description: 'Optional name shown in the report header.'
     default: ''
+  report-name:
+    description: 'Keeps this report apart from others on the same branch: set a different name per matrix job (e.g. ${{ matrix.browser }}) or per workflow. Reports go to <branch>/<report-name>/<run>/ with their own history. Empty: <branch>/<run>/.'
+    default: ''
   publish:
     description: 'Publish the report to GitHub Pages (gh-pages branch).'
     default: 'true'
@@ -72,6 +75,9 @@ inputs:
   ai-max-groups:
     description: 'Maximum AI calls per run (one per new failure group).'
     default: '10'
+  ai-refresh:
+    description: 'Ignore cached AI hints for this run and ask again. Hints are also asked again automatically when ai-model or the prompt changes.'
+    default: 'false'
   redact:
     description: 'Mask secrets (tokens, keys, passwords, emails) in error messages, logs and text attachments before the report is written. Screenshots, videos and traces cannot be masked.'
     default: 'true'
@@ -116,21 +122,47 @@ runs:
         REF_NAME: ${{ github.ref_name }}
         BASE_REF: ${{ github.base_ref }}
         PAGES_URL: ${{ inputs.pages-url }}
+        REPORT_NAME: ${{ inputs.report-name }}
         EVENT_NAME: ${{ github.event_name }}
         HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
       run: |
-        # Lower case, [a-z0-9._-] only, no leading or trailing '-' or '.', so a slug is never '.',
-        # '..' or a hidden folder. A name with nothing left (e.g. '!.!') gets a hash of itself.
+        set -euo pipefail
+        hash() { printf '%s' "$1" | git hash-object --stdin | cut -c1-"$2"; }
+        # Folder name before v0.3: lower case, [a-z0-9._-] only, no leading or trailing '-' or '.'
+        # (never '.', '..' or hidden), at most 80 characters. Still read for history.
+        legacy_slug() {
+          printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's#[^a-z0-9._-]+#-#g' | cut -c1-80 | sed -E 's#^[-.]+##; s#[-.]+$##'
+        }
+        # A name that the slug had to change (case, other characters, length) gets a hash of the
+        # full name, so 'feature/login', 'feature-login' and 'Feature/Login' get different folders.
+        # Names that are already clean ('main', 'release-1.2') keep their folder and URLs.
         slug() {
           local s
-          s="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's#[^a-z0-9._-]+#-#g' | cut -c1-80 | sed -E 's#^[-.]+##; s#[-.]+$##')"
-          [ -n "$s" ] || s="branch-$(printf '%s' "$1" | git hash-object --stdin | cut -c1-10)"
+          s="$(legacy_slug "$1")"
+          if [ -z "$s" ]; then s="branch-$(hash "$1" 10)"
+          elif [ "$s" != "$1" ]; then s="$(printf '%s' "$s" | cut -c1-71 | sed -E 's#[-.]+$##')-$(hash "$1" 8)"; fi
           printf '%s\n' "$s"
         }
         branch="${HEAD_REF:-$REF_NAME}"
         branch_slug="$(slug "$branch")"
-        base_slug=""
-        [ -n "$BASE_REF" ] && base_slug="$(slug "$BASE_REF")"
+        branch_legacy="$(legacy_slug "$branch")"
+        base_slug=""; base_legacy=""
+        if [ -n "$BASE_REF" ]; then base_slug="$(slug "$BASE_REF")"; base_legacy="$(legacy_slug "$BASE_REF")"; fi
+        # Optional report name: its own folder (run folders, latest/, history.json) on the branch.
+        sub=""
+        if [ -n "$REPORT_NAME" ]; then
+          name_slug="$(slug "$REPORT_NAME")"
+          if [ "$name_slug" = latest ] || [[ "$name_slug" =~ ^[0-9]+$ ]]; then
+            echo "::error::Spectra: report-name '$REPORT_NAME' would clash with run folders (a number or 'latest'). Use a name such as 'chromium' or 'e2e'."
+            exit 1
+          fi
+          sub="/$name_slug"
+        fi
+        report_path="$branch_slug$sub"
+        legacy_path=""; [ "$branch_legacy" != "$branch_slug" ] && [ -n "$branch_legacy" ] && legacy_path="$branch_legacy$sub"
+        base_path=""; base_legacy_path=""
+        [ -n "$base_slug" ] && base_path="$base_slug$sub"
+        [ -n "$base_legacy" ] && [ "$base_legacy" != "$base_slug" ] && base_legacy_path="$base_legacy$sub"
         owner="${GITHUB_REPOSITORY%%/*}"; repo="${GITHUB_REPOSITORY#*/}"
         owner_lc="$(echo "$owner" | tr '[:upper:]' '[:lower:]')"
         if [ -n "$PAGES_URL" ]; then base="${PAGES_URL%/}"
@@ -139,11 +171,13 @@ runs:
         fork=false
         if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$HEAD_REPO" ] && [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then fork=true; fi
         {
-          echo "branch-slug=$branch_slug"
-          echo "base-slug=$base_slug"
-          echo "run-path=$branch_slug/$GITHUB_RUN_NUMBER"
-          echo "report-url=$base/$branch_slug/$GITHUB_RUN_NUMBER/"
-          echo "latest-url=$base/$branch_slug/latest/"
+          echo "report-path=$report_path"
+          echo "legacy-path=$legacy_path"
+          echo "base-path=$base_path"
+          echo "base-legacy-path=$base_legacy_path"
+          echo "run-path=$report_path/$GITHUB_RUN_NUMBER"
+          echo "report-url=$base/$report_path/$GITHUB_RUN_NUMBER/"
+          echo "latest-url=$base/$report_path/latest/"
           echo "fork=$fork"
           echo "history=$RUNNER_TEMP/spectra-history.json"
         } >> "$GITHUB_OUTPUT"
@@ -152,8 +186,12 @@ runs:
       shell: bash
       env:
         PAGES_BRANCH: ${{ inputs.pages-branch }}
-        BRANCH_SLUG: ${{ steps.meta.outputs.branch-slug }}
-        BASE_SLUG: ${{ steps.meta.outputs.base-slug }}
+        REPORT_PATH: ${{ steps.meta.outputs.report-path }}
+        LEGACY_PATH: ${{ steps.meta.outputs.legacy-path }}
+        BASE_PATH: ${{ steps.meta.outputs.base-path }}
+        BASE_LEGACY_PATH: ${{ steps.meta.outputs.base-legacy-path }}
+        BRANCH: ${{ github.head_ref || github.ref_name }}
+        BASE_REF: ${{ github.base_ref }}
         HISTORY: ${{ steps.meta.outputs.history }}
         TOKEN: ${{ inputs.github-token }}
       run: |
@@ -170,9 +208,20 @@ runs:
         rm -rf "$tmp"
         trap 'rm -rf "$tmp"' EXIT
         if git clone --quiet --depth 1 --branch "$PAGES_BRANCH" --single-branch "$remote" "$tmp" 2>/dev/null; then
-          if [ -f "$tmp/$BRANCH_SLUG/history.json" ]; then cp "$tmp/$BRANCH_SLUG/history.json" "$HISTORY"; echo "History: $BRANCH_SLUG"
-          elif [ -n "$BASE_SLUG" ] && [ -f "$tmp/$BASE_SLUG/history.json" ]; then cp "$tmp/$BASE_SLUG/history.json" "$HISTORY"; echo "History: base branch $BASE_SLUG"
-          else echo "No history yet for $BRANCH_SLUG"; fi
+          # This branch's folder, then its folder from before v0.3 (no hash), then the base branch's.
+          # Several branches could share an old folder ('feature/login' and 'feature-login'), so
+          # an old one counts only if its latest report was made for this very branch.
+          made_for() {
+            node -e 'try { const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(r.run?.ci?.branch ?? "") } catch {}' "$tmp/$1/latest/data/report.json"
+          }
+          found=""
+          for c in "$REPORT_PATH|" "$LEGACY_PATH|$BRANCH" "$BASE_PATH|" "$BASE_LEGACY_PATH|$BASE_REF"; do
+            p="${c%%|*}"; owner="${c#*|}"
+            [ -n "$p" ] && [ -f "$tmp/$p/history.json" ] || continue
+            if [ -n "$owner" ] && [ "$(made_for "$p")" != "$owner" ]; then continue; fi
+            cp "$tmp/$p/history.json" "$HISTORY"; found="$p"; break
+          done
+          if [ -n "$found" ]; then echo "History: $found"; else echo "No history yet for $REPORT_PATH"; fi
         else
           echo "No $PAGES_BRANCH branch yet; this is the first report."
         fi
@@ -196,6 +245,7 @@ runs:
         JUNIT: ${{ inputs.junit }}
         REPORT_DIR: ${{ inputs.report-dir }}
         RUN_NAME: ${{ inputs.run-name }}
+        REPORT_NAME: ${{ inputs.report-name }}
         HISTORY: ${{ steps.meta.outputs.history }}
         REPORT_URL: ${{ inputs.publish == 'true' && steps.meta.outputs.fork != 'true' && steps.meta.outputs.report-url || '' }}
         ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
@@ -209,6 +259,7 @@ runs:
         SPECTRA_AI_MODEL: ${{ inputs.ai-model }}
         SPECTRA_AI_BASE_URL: ${{ inputs.ai-base-url }}
         SPECTRA_AI_MAX_CLUSTERS: ${{ inputs.ai-max-groups }}
+        SPECTRA_AI_REFRESH: ${{ inputs.ai-refresh }}
         SPECTRA_REDACT: ${{ inputs.redact == 'false' && 'off' || '' }}
       run: |
         # Keyless Anthropic auth: fetch a GitHub OIDC token right before generating (it expires in
@@ -236,7 +287,8 @@ runs:
         for f in $JUNIT; do if [ -f "$f" ]; then args+=(-j "$f"); found=1; else echo "::warning::Spectra: $f not found"; fi; done
         if [ "$found" = 0 ]; then echo "::error::Spectra: no test results found. Add the reporter to playwright.config.ts or pass junit."; exit 1; fi
         [ -n "$REPORT_URL" ] && args+=(--report-url "$REPORT_URL")
-        [ -n "$RUN_NAME" ] && args+=(--name "$RUN_NAME")
+        # The run name shows in the report and the PR comment heading; report-name is the default.
+        if [ -n "$RUN_NAME" ]; then args+=(--name "$RUN_NAME"); elif [ -n "$REPORT_NAME" ]; then args+=(--name "$REPORT_NAME"); fi
         node "$GITHUB_ACTION_PATH/dist/src/cli.js" "${args[@]}"
 
     - name: Job summary
@@ -252,7 +304,7 @@ runs:
       env:
         PAGES_BRANCH: ${{ inputs.pages-branch }}
         REPORT_DIR: ${{ inputs.report-dir }}
-        BRANCH_SLUG: ${{ steps.meta.outputs.branch-slug }}
+        REPORT_PATH: ${{ steps.meta.outputs.report-path }}
         KEEP: ${{ inputs.keep-runs }}
         TOKEN: ${{ inputs.github-token }}
         REPORT_URL: ${{ steps.meta.outputs.report-url }}
@@ -278,26 +330,41 @@ runs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           touch .nojekyll
-          mkdir -p "$BRANCH_SLUG"
-          rm -rf "$BRANCH_SLUG/$GITHUB_RUN_NUMBER" "$BRANCH_SLUG/latest"
-          mkdir -p "$BRANCH_SLUG/$GITHUB_RUN_NUMBER"
-          cp -R "$report/." "$BRANCH_SLUG/$GITHUB_RUN_NUMBER/"
-          rm -f "$BRANCH_SLUG/$GITHUB_RUN_NUMBER/history.json"
-          cp -R "$BRANCH_SLUG/$GITHUB_RUN_NUMBER" "$BRANCH_SLUG/latest"
-          cp "$report/history.json" "$BRANCH_SLUG/history.json"
+          dest="$REPORT_PATH/$GITHUB_RUN_NUMBER"
+          # Another job already published this run number here: a matrix sibling (same run and
+          # attempt) or another workflow (different run). The last push wins, so say so once.
+          this_run="$GITHUB_RUN_ID $GITHUB_RUN_ATTEMPT"
+          if [ "$attempt" = 1 ] && [ -f "$dest/.spectra-run" ]; then
+            prev_run="$(cat "$dest/.spectra-run")"
+            if [ "${prev_run%% *}" != "$GITHUB_RUN_ID" ] || [ "$prev_run" = "$this_run" ]; then
+              echo "::warning::Spectra: replacing the report another job published at $dest (run $prev_run). Matrix jobs and separate workflows on one branch overwrite each other's report and history: give each a different report-name."
+            fi
+          fi
+          mkdir -p "$REPORT_PATH"
+          rm -rf "$dest" "$REPORT_PATH/latest"
+          mkdir -p "$dest"
+          cp -R "$report/." "$dest/"
+          rm -f "$dest/history.json"
+          printf '%s\n' "$this_run" > "$dest/.spectra-run"
+          cp -R "$dest" "$REPORT_PATH/latest"
+          cp "$report/history.json" "$REPORT_PATH/history.json"
           # prune old runs
-          runs="$(ls -1 "$BRANCH_SLUG" | grep -E '^[0-9]+$' | sort -n || true)"
+          runs="$(ls -1 "$REPORT_PATH" | grep -E '^[0-9]+$' | sort -n || true)"
           count="$(printf '%s\n' "$runs" | grep -c . || true)"
           if [ "$count" -gt "$KEEP" ]; then
-            printf '%s\n' "$runs" | head -n "$((count - KEEP))" | while read -r old; do rm -rf "${BRANCH_SLUG:?}/$old"; done
+            printf '%s\n' "$runs" | head -n "$((count - KEEP))" | while read -r old; do rm -rf "${REPORT_PATH:?}/$old"; done
           fi
           # root index: list of branches
           {
             echo '<!DOCTYPE html><meta charset="utf-8"><title>Spectra reports</title><style>body{font:15px system-ui;max-width:640px;margin:40px auto;padding:0 20px}a{display:block;padding:8px 0}</style><h1>Spectra reports</h1>'
-            for d in */; do d="${d%/}"; if [ -f "$d/latest/index.html" ]; then echo "<a href=\"$d/latest/\">$d</a>"; fi; done
+            for f in */latest/index.html */*/latest/index.html; do
+              [ -f "$f" ] || continue
+              d="${f%/latest/index.html}"
+              echo "<a href=\"$d/latest/\">$d</a>"
+            done
           } > index.html
           git add -A
-          git commit --quiet -m "Spectra report: $BRANCH_SLUG #$GITHUB_RUN_NUMBER" || { echo "Nothing to publish"; break; }
+          git commit --quiet -m "Spectra report: $REPORT_PATH #$GITHUB_RUN_NUMBER" || { echo "Nothing to publish"; break; }
           if git push --quiet origin "$PAGES_BRANCH"; then echo "Published: $REPORT_URL"; break; fi
           cd "$RUNNER_TEMP"
           if [ "$attempt" = 3 ]; then echo "::error::Spectra: could not push to $PAGES_BRANCH"; exit 1; fi
@@ -313,13 +380,22 @@ runs:
         GH_TOKEN: ${{ inputs.github-token }}
         PR: ${{ github.event.pull_request.number }}
         REPORT_DIR: ${{ inputs.report-dir }}
+        REPORT_PATH: ${{ steps.meta.outputs.report-path }}
+        REPORT_NAME: ${{ inputs.report-name }}
       run: |
+        # One comment per report: a named report (matrix job, other workflow) gets its own marker.
+        body="$REPORT_DIR/summary.md"
         marker='<!-- spectra-report -->'
-        id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)"
+        if [ -n "$REPORT_NAME" ]; then
+          marker="<!-- spectra-report:${REPORT_PATH#*/} -->"
+          body="$RUNNER_TEMP/spectra-comment.md"
+          { echo "$marker"; cat "$REPORT_DIR/summary.md"; } > "$body"
+        fi
+        id="$(MARKER="$marker" gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith(env.MARKER)) | .id' | head -n 1)"
         if [ -n "$id" ]; then
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$REPORT_DIR/summary.md" --silent && echo "Updated comment $id"
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$body" --silent && echo "Updated comment $id"
         else
-          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$REPORT_DIR/summary.md" --silent && echo "Created comment"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$body" --silent && echo "Created comment"
         fi
 
     - name: Fail on test failures

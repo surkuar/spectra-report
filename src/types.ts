@@ -105,6 +105,10 @@ export interface AiInsight {
   confidence: number;
   model?: string;
   cached?: boolean;
+  /** Cache only: PROMPT_VERSION the answer was made with; other versions are a cache miss. */
+  promptVersion?: number;
+  /** Cache only: when the entry last served a run (ISO time), for least-recently-used eviction. */
+  lastUsed?: string;
 }
 
 export interface Cluster {

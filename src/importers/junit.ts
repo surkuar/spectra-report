@@ -55,9 +55,39 @@ function findAll(node: XmlNode, name: string, out: XmlNode[] = []): XmlNode[] {
   return out;
 }
 
+/** Seconds attribute (`time="12.5"`, some tools write `1,234.5`) to ms, or undefined. */
+function seconds(v: string | undefined): number | undefined {
+  if (v === undefined) return undefined;
+  const n = parseFloat(v.replace(/,/g, ''));
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 1000) : undefined;
+}
+
+/**
+ * When and how long the run took, from the XML's own `timestamp` and `time` attributes:
+ * the earliest suite timestamp is the start; the root `<testsuites time>` is the duration,
+ * else the latest suite end minus the start, else a lone suite's time. Undefined parts mean
+ * the file does not say (the caller falls back to import time and summed test durations).
+ */
+export function junitTiming(root: XmlNode): { startedAt?: Date; durationMs?: number } {
+  const suites = findAll(root, 'testsuite');
+  const top = root.children.find((c) => c.name === 'testsuites');
+  const stamped = [top, ...suites]
+    .filter((n): n is XmlNode => !!n?.attrs.timestamp)
+    .map((n) => ({ start: Date.parse(n.attrs.timestamp), ms: seconds(n.attrs.time) }))
+    .filter((s) => Number.isFinite(s.start));
+  const start = stamped.length ? Math.min(...stamped.map((s) => s.start)) : undefined;
+  let durationMs = seconds(top?.attrs.time);
+  if (durationMs === undefined && start !== undefined && stamped.every((s) => s.ms !== undefined)) {
+    durationMs = Math.max(...stamped.map((s) => s.start + (s.ms ?? 0))) - start;
+  }
+  if (durationMs === undefined && suites.length === 1) durationMs = seconds(suites[0].attrs.time);
+  return { startedAt: start === undefined ? undefined : new Date(start), durationMs };
+}
+
 export function importJUnit(xml: string, sourceName = 'junit.xml'): RawRun {
   const root = parseXml(xml);
-  const startedAt = new Date();
+  const timing = junitTiming(root);
+  const startedAt = timing.startedAt ?? new Date();
   const tests: TestCase[] = [];
   for (const suite of findAll(root, 'testsuite')) {
     const suiteName = suite.attrs.name ?? '';
@@ -116,7 +146,8 @@ export function importJUnit(xml: string, sourceName = 'junit.xml'): RawRun {
       });
     }
   }
-  const total = tests.reduce((s, t) => s + t.durationMs, 0);
+  // Summed test time overstates parallel runs: only a fallback when the XML has no timing.
+  const total = timing.durationMs ?? tests.reduce((s, t) => s + t.durationMs, 0);
   return {
     schemaVersion: 1,
     run: {
