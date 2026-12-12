@@ -19,7 +19,7 @@ inputs:
     description: 'Optional name shown in the report header.'
     default: ''
   report-name:
-    description: 'Keeps this report apart from others on the same branch: set a different name per matrix job (e.g. ${{ matrix.browser }}) or per workflow. Reports go to <branch>/<report-name>/<run>/ with their own history. Empty: <branch>/<run>/.'
+    description: 'Keeps this report apart from others on the same branch: set a different name per matrix job (for example the matrix browser) or per workflow. Reports go to <branch>/<report-name>/<run>/ with their own history. Empty: <branch>/<run>/.'
     default: ''
   publish:
     description: 'Publish the report to GitHub Pages (gh-pages branch).'
