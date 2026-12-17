@@ -336,7 +336,7 @@ action.yml            composite GitHub Action
 1. Bump `version` in `package.json` (for example `npm version patch --no-git-tag-version`), run `npm run build`, and merge that to `main`.
 2. Push a matching tag from `main`: `git tag v0.2.1 && git push origin v0.2.1`.
 
-The `release` workflow then checks that the tag matches `package.json`, builds, runs the tests, checks `dist/` is current and publishes to npm with provenance. It needs an `NPM_TOKEN` repository secret (Settings > Secrets and variables > Actions): an npm granular access token with write access to `spectra-report` and "Bypass two-factor authentication" ticked.
+The `release` workflow then checks that the tag matches `package.json`, builds, runs the tests, checks `dist/` is current and publishes to npm with provenance. It uses npm [trusted publishing](https://docs.npmjs.com/trusted-publishers/), so no npm token is stored in the repo. Set it up once on npmjs.com under `spectra-report` > Settings > Trusted Publisher > GitHub Actions: user `surkuar`, repository `spectra-report`, workflow `release.yml`, environment empty, with publish allowed (not only stage publish).
 
 Only full version tags (`v1.2.3`) publish. Move the `v0` tag that Action users pin to yourself when a release is ready for them.
 
