@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-export const VERSION = '0.2.0';
+// Read from package.json so the CLI and reports cannot drift from the published version.
+// Compiled to dist/src/util.js, so the package root is two folders up.
+export const VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 export function sha1(input) {
     return createHash('sha1').update(input).digest('hex');
 }

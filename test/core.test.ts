@@ -12,7 +12,7 @@ import { changeSetFromEnv } from '../src/changes.js';
 import { renderSummary, COMMENT_MARKER, codeBlock, esc, escHtml } from '../src/summary.js';
 import { generate, safeJson } from '../src/generate.js';
 import type { HistoryEntry, RawRun, Status, TestCase } from '../src/types.js';
-import { inertFileName, OUTPUT_MARKER, prepareOutputDir } from '../src/util.js';
+import { inertFileName, OUTPUT_MARKER, prepareOutputDir, VERSION } from '../src/util.js';
 
 function tc(id: string, status: Status, message?: string, extra: Partial<TestCase> = {}): TestCase {
   return {
@@ -935,4 +935,10 @@ test('summary: a failure group with more tests than the 5 examples says how many
   const md = renderSummary(report);
   assert.match(md, /: 6 failed tests<\/summary>/);
   assert.match(md, /- …and 1 more\n/);
+});
+
+test('VERSION is the version in package.json', () => {
+  const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.equal(VERSION, pkg.version);
+  assert.match(VERSION, /^\d+\.\d+\.\d+/);
 });
