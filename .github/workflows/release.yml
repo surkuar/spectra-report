@@ -1,0 +1,52 @@
+name: release
+
+# Push a version tag such as v0.2.1 (matching package.json's version) to publish
+# the package to npm. Needs the NPM_TOKEN repository secret: an npm token
+# allowed to publish "spectra-report".
+#
+# Only full version tags start a release. The moving major tag (v0) that
+# Action users pin to does not.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  npm:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write   # npm provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # no job token left in .git/config
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - name: The tag matches package.json
+        run: |
+          expected="v$(node -p 'require("./package.json").version')"
+          [ "$expected" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match package.json ($expected)"; exit 1; }
+      # prepublishOnly runs these too; running them here fails the job before
+      # anything is sent to npm, and checks the committed dist/ is current.
+      - name: Build and test
+        run: npm test
+      - name: dist/ is up to date
+        run: |
+          git diff --exit-code -- dist/src || { echo "::error::dist/ is stale: run npm run build and commit dist/"; exit 1; }
+      - name: Publish
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

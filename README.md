@@ -331,6 +331,15 @@ viewer/index.html     the report UI (vanilla JS, no build step)
 action.yml            composite GitHub Action
 ```
 
+### Releasing
+
+1. Bump `version` in `package.json` (for example `npm version patch --no-git-tag-version`), run `npm run build`, and merge that to `main`.
+2. Push a matching tag from `main`: `git tag v0.2.1 && git push origin v0.2.1`.
+
+The `release` workflow then checks that the tag matches `package.json`, builds, runs the tests, checks `dist/` is current and publishes to npm with provenance. It needs an `NPM_TOKEN` repository secret (Settings > Secrets and variables > Actions): an npm granular access token with write access to `spectra-report` and "Bypass two-factor authentication" ticked.
+
+Only full version tags (`v1.2.3`) publish. Move the `v0` tag that Action users pin to yourself when a release is ready for them.
+
 ## Roadmap
 
 - **v0.2:** Cucumber JSON and Allure-results importers, flaky quarantine helper, Slack and Teams notifications.
