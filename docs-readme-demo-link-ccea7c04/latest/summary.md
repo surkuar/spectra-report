@@ -1,6 +1,6 @@
 <!-- spectra-report -->
 ## ❌ Spectra Report · Spectra demo suite: 12 passed, 8 failed, 2 flaky, 2 skipped
-**Pass rate** 63.6% · **Duration** 8s · **Commit** `c92c9f9` · [**Open full report →**](https://surkuar.github.io/spectra-report/docs-readme-demo-link-ccea7c04/70/)
+**Pass rate** 63.6% · **Duration** 5s · **Commit** `95336d0` · [**Open full report →**](https://surkuar.github.io/spectra-report/docs-readme-demo-link-ccea7c04/71/)
 
 ### Still failing (8)
 
