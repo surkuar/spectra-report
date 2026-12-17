@@ -17,7 +17,9 @@ Spectra groups failures by root cause, adds an AI hint with the likely cause and
 - 🌗 **Light/dark switch, keyboard navigation, deep links** for every filter and test.
 - 📤 **Export** tests and failure groups (with AI hints) to CSV, or the page or full report to PDF.
 
-![Failure groups with AI hints](docs/failure-groups.png)
+**[Open the live demo report →](https://surkuar.github.io/spectra-report/demo/)** It is built from the sample suite in `examples/demo`, and its AI hints are labelled sample output.
+
+[![Failure groups with AI hints](docs/failure-groups.png)](https://surkuar.github.io/spectra-report/demo/)
 
 > Status: **v0.2**. Playwright is fully supported; any other framework works at a basic level through JUnit XML.
 
