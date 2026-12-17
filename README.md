@@ -21,7 +21,7 @@ Spectra groups failures by root cause, adds an AI hint with the likely cause and
 
 [![Failure groups with AI hints](docs/failure-groups.png)](https://surkuar.github.io/spectra-report/demo/)
 
-> Status: **v0.2**. Playwright is fully supported; any other framework works at a basic level through JUnit XML.
+> Status: **v0.3**. Playwright is fully supported; any other framework works at a basic level through JUnit XML.
 
 ---
 
