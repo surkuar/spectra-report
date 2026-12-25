@@ -1,15 +1,22 @@
 import { sha1, stripAnsi, truncate } from './util.js';
-/** Replace volatile parts of an error line so equal causes compare equal. */
-export function normalizeLine(line) {
-    return stripAnsi(line)
+function normalizeText(line, maskLongStrings) {
+    let out = stripAnsi(line)
         .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '<ID>')
         .replace(/\b[0-9a-f]{10,}\b/gi, '<ID>')
-        .replace(/(https?:\/\/[^\s?#'"]+)[?#][^\s'"]*/g, '$1')
-        .replace(/"([^"\n]{41,})"/g, '"<STR>"')
-        .replace(/'([^'\n]{41,})'/g, "'<STR>'")
+        .replace(/(https?:\/\/[^\s?#'"]+)[?#][^\s'"]*/g, '$1');
+    if (maskLongStrings) {
+        out = out
+            .replace(/"([^"\n]{41,})"/g, '"<STR>"')
+            .replace(/'([^'\n]{41,})'/g, "'<STR>'");
+    }
+    return out
         .replace(/\d+(\.\d+)?/g, '<N>')
         .replace(/\s+/g, ' ')
         .trim();
+}
+/** Replace volatile parts of an error line so equal causes compare equal. */
+export function normalizeLine(line) {
+    return normalizeText(line, true);
 }
 /** Pull the locator a Playwright error talks about, if any. */
 export function extractLocator(message) {
@@ -53,7 +60,12 @@ export function errorSignature(err) {
         .filter(Boolean);
     const head = normalizeLine(lines[0] ?? 'Unknown error');
     const locator = extractLocator(err.message);
-    return locator && !head.includes(locator) ? `${head} — ${normalizeLine(locator)}` : head;
+    if (!locator)
+        return head;
+    const normalizedLocator = normalizeText(locator, false);
+    return !head.includes(locator) && !head.includes(normalizedLocator)
+        ? `${head} — ${normalizedLocator}`
+        : head;
 }
 export function humanTitle(err) {
     const lines = stripAnsi(err.message).split('\n').map((l) => l.trim()).filter(Boolean);

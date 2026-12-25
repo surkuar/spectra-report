@@ -57,6 +57,25 @@ test('same cause with different timeouts groups together; different locators do 
   assert.equal(tests[3].clusterId, undefined);
 });
 
+test('long locators are preserved in signatures instead of collapsing to <STR>', () => {
+  const toc = `Error: expect(locator).toHaveText(expected) failed\n\nLocator: locator('mobile-starlight-toc [aria-current="true"]')`;
+  const total = `Error: expect(locator).toHaveText(expected) failed\n\nLocator: locator('[data-testid="checkout-summary-total-amount"]')`;
+  const row1 = `Error: expect(locator).toHaveText(expected) failed\n\nLocator: locator('[data-testid="checkout-summary-order-row-12-total-amount"]')`;
+  const row2 = `Error: expect(locator).toHaveText(expected) failed\n\nLocator: locator('[data-testid="checkout-summary-order-row-99-total-amount"]')`;
+
+  const tocSig = errorSignature({ message: toc });
+  const totalSig = errorSignature({ message: total });
+  assert.notEqual(tocSig, totalSig);
+  assert.ok(tocSig.includes(`locator('mobile-starlight-toc [aria-current="true"]')`), tocSig);
+  assert.ok(totalSig.includes(`locator('[data-testid="checkout-summary-total-amount"]')`), totalSig);
+  assert.ok(!tocSig.includes('<STR>'), tocSig);
+  // Volatile numbers inside a long locator still normalize so equal causes group together.
+  assert.equal(errorSignature({ message: row1 }), errorSignature({ message: row2 }));
+
+  const clusters = clusterFailures([tc('1', 'failed', toc), tc('2', 'failed', total)]);
+  assert.equal(clusters.length, 2);
+});
+
 // Shaped like element-hq/element-web#29698: a flaky timeout whose real cause is in the second error.
 const GENERIC_TIMEOUT = 'Test timeout of 30000ms exceeded.';
 const overlayError = (target: string) =>
