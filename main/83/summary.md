@@ -1,27 +1,28 @@
 <!-- spectra-report -->
-## ❌ Spectra Report: 12 passed, 8 failed, 2 flaky, 2 skipped
-**Pass rate** 63.6% · **Duration** 5s · **Commit** `d2443f1` · [**Open full report →**](https://surkuar.github.io/spectra-report/main/36/)
+## ❌ Spectra Report · Spectra demo suite: 12 passed, 8 failed, 2 flaky, 2 skipped
+**Pass rate** 63.6% · **Duration** 6s · **Commit** `04f922e` · [**Open full report →**](https://surkuar.github.io/spectra-report/main/83/)
 
 ### Still failing (8)
 
-- auth › user can sign in with valid credentials @smoke <sub>chromium</sub>
+- auth › user can sign in with valid credentials @​smoke <sub>chromium</sub>
 - auth › remember me keeps the session <sub>chromium</sub>
 - auth › wrong password shows an error <sub>chromium</sub>
-- checkout › order total includes sales tax @smoke <sub>chromium</sub>
-- auth › user can sign in with valid credentials @smoke <sub>firefox</sub>
+- checkout › order total includes sales tax @​smoke <sub>chromium</sub>
+- auth › user can sign in with valid credentials @​smoke <sub>firefox</sub>
 - auth › remember me keeps the session <sub>firefox</sub>
 - auth › wrong password shows an error <sub>firefox</sub>
-- checkout › order total includes sales tax @smoke <sub>firefox</sub>
+- checkout › order total includes sales tax @​smoke <sub>firefox</sub>
 
 ### Failure groups (2)
 
 <details><summary><b>TimeoutError: locator.click: Timeout 5000ms exceeded. — getByRole('button', { name: 'Sign in' })</b>: 6 failed tests</summary>
 
-- auth › user can sign in with valid credentials @smoke <sub>chromium</sub>
+- auth › user can sign in with valid credentials @​smoke <sub>chromium</sub>
 - auth › remember me keeps the session <sub>chromium</sub>
 - auth › wrong password shows an error <sub>chromium</sub>
-- auth › user can sign in with valid credentials @smoke <sub>firefox</sub>
+- auth › user can sign in with valid credentials @​smoke <sub>firefox</sub>
 - auth › remember me keeps the session <sub>firefox</sub>
+- …and 1 more
 
 ```
 TimeoutError: locator.click: Timeout 5000ms exceeded.
@@ -34,8 +35,8 @@ Call log:
 
 <details><summary><b>expect(received).toBe(expected) // Object.is equality</b>: 2 failed tests</summary>
 
-- checkout › order total includes sales tax @smoke <sub>chromium</sub>
-- checkout › order total includes sales tax @smoke <sub>firefox</sub>
+- checkout › order total includes sales tax @​smoke <sub>chromium</sub>
+- checkout › order total includes sales tax @​smoke <sub>firefox</sub>
 
 ```
 Error: expect(received).toBe(expected) // Object.is equality
