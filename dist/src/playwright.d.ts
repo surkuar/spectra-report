@@ -12,12 +12,14 @@ declare class SpectraReporter implements Reporter {
     private readonly runName?;
     private readonly inlineTextLimit;
     private config;
+    private sourceRoot?;
     private suite;
     private startedAt;
     constructor(options?: SpectraReporterOptions);
     printsToStdio(): boolean;
     onBegin(config: FullConfig, suite: Suite): void;
     onEnd(result: FullResult): Promise<void>;
+    private displayPath;
     private convertTest;
     private convertResult;
     private saveAttachment;

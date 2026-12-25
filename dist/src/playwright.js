@@ -8,7 +8,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { detectCi, inertFileName, prepareOutputDir, runIdFromEnv, sha1, stripAnsi, testId } from './util.js';
+import { detectCi, inertFileName, isInside, prepareOutputDir, runIdFromEnv, sha1, stripAnsi, testId } from './util.js';
 const EXT = {
     'image/png': '.png',
     'image/jpeg': '.jpg',
@@ -18,11 +18,22 @@ const EXT = {
     'text/plain': '.txt',
     'application/json': '.json',
 };
+function findSourceRoot(rootDir) {
+    let dir = path.resolve(rootDir);
+    while (!fs.existsSync(path.join(dir, '.git'))) {
+        const parent = path.dirname(dir);
+        if (parent === dir)
+            return process.cwd();
+        dir = parent;
+    }
+    return dir;
+}
 class SpectraReporter {
     outDir;
     runName;
     inlineTextLimit;
     config;
+    sourceRoot;
     suite;
     startedAt = new Date();
     constructor(options = {}) {
@@ -35,6 +46,7 @@ class SpectraReporter {
     }
     onBegin(config, suite) {
         this.config = config;
+        this.sourceRoot = undefined;
         this.suite = suite;
         this.startedAt = new Date();
         // Older versions wrote no marker file, but always created attachments/.
@@ -58,18 +70,27 @@ class SpectraReporter {
         };
         fs.writeFileSync(path.join(this.outDir, 'run.json'), JSON.stringify(raw, null, 2));
     }
+    displayPath(file, relative = path.relative(this.config.rootDir, file)) {
+        // Source maps can point from a compiled test directory back into the source tree.
+        if (relative.startsWith('..' + path.sep)) {
+            this.sourceRoot ??= findSourceRoot(this.config.rootDir);
+            if (isInside(file, this.sourceRoot))
+                relative = path.relative(this.sourceRoot, file);
+        }
+        return relative.replace(/\\/g, '/');
+    }
     convertTest(test) {
-        const rootDir = this.config.rootDir;
-        const file = path.relative(rootDir, test.location.file).replace(/\\/g, '/');
+        // Keep the original rootDir-relative path for history, even when the display path changes.
+        const idFile = path.relative(this.config.rootDir, test.location.file);
         // titlePath(): ['', projectName, file, ...describes, title]
         const titlePath = test.titlePath().slice(3);
         const project = test.parent.project()?.name || undefined;
         const attempts = test.results.map((r) => this.convertResult(r));
         return {
-            id: testId(project, file, titlePath),
+            id: testId(project, idFile, titlePath),
             title: test.title,
             titlePath,
-            file,
+            file: this.displayPath(test.location.file, idFile),
             line: test.location.line,
             project,
             tags: test.tags ?? [],
@@ -85,7 +106,7 @@ class SpectraReporter {
             stack: e.stack ? stripAnsi(e.stack) : undefined,
             snippet: e.snippet ? stripAnsi(e.snippet) : undefined,
             location: e.location
-                ? { file: path.relative(this.config.rootDir, e.location.file).replace(/\\/g, '/'), line: e.location.line, column: e.location.column }
+                ? { file: this.displayPath(e.location.file), line: e.location.line, column: e.location.column }
                 : undefined,
         }));
         return {
