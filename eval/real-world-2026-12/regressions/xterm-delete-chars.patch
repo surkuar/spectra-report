@@ -1,0 +1,5 @@
+--- a/src/common/InputHandler.ts
++++ b/src/common/InputHandler.ts
+@@ -1449 +1449 @@
+-        params.params[0] || 1,
++        (params.params[0] || 1) + 1,

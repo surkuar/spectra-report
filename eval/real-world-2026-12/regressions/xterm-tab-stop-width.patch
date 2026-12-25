@@ -1,0 +1,5 @@
+--- a/src/common/services/OptionsService.ts
++++ b/src/common/services/OptionsService.ts
+@@ -48 +48 @@
+-  tabStopWidth: 8,
++  tabStopWidth: 4,

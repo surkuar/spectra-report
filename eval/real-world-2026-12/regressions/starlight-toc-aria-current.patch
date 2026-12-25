@@ -1,0 +1,5 @@
+--- a/packages/starlight/src/components-internals/TableOfContents/starlight-toc.ts
++++ b/packages/starlight/src/components-internals/TableOfContents/starlight-toc.ts
+@@ -19 +19 @@
+-		link.setAttribute('aria-current', 'true');
++		link.setAttribute('aria-current', 'page');
