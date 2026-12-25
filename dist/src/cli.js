@@ -29,27 +29,97 @@ AI (optional) is enabled when ANTHROPIC_API_KEY or OPENAI_API_KEY is set, or for
   SPECTRA_AI_RUN_CONTEXT=off  (leave the run's other groups out of each prompt)
   SPECTRA_AI_REFRESH=true  (ignore cached AI answers for this run)
 `;
+const ALIAS = { r: 'results', j: 'junit', o: 'out', h: 'help', v: 'version' };
+const GLOBAL_BOOLS = new Set(['help', 'version']);
+const CMD_FLAGS = {
+    generate: {
+        values: new Set(['results', 'junit', 'out', 'history', 'history-out', 'report-url', 'name']),
+        bools: new Set(['no-ai', 'no-redact', 'help', 'version']),
+    },
+    summary: {
+        values: new Set(),
+        bools: new Set(['help', 'version']),
+    },
+};
+function editDistance(a, b) {
+    const dp = Array.from({ length: a.length + 1 }, (_, i) => i);
+    for (let j = 1; j <= b.length; j++) {
+        let prev = dp[0];
+        dp[0] = j;
+        for (let i = 1; i <= a.length; i++) {
+            const cur = dp[i];
+            dp[i] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[i], dp[i - 1]);
+            prev = cur;
+        }
+    }
+    return dp[a.length];
+}
+function closestFlag(key, candidates) {
+    // Allow about one edit per three letters, so a short typo is not matched to an unrelated flag.
+    const limit = Math.max(1, Math.floor(key.length / 3));
+    let best;
+    let bestDist = limit + 1;
+    for (const c of candidates) {
+        const d = editDistance(key, c);
+        if (d < bestDist) {
+            bestDist = d;
+            best = c;
+        }
+    }
+    return best;
+}
+class CliUsageError extends Error {
+}
 function parseArgs(argv) {
     const out = {
         positional: [],
         flags: {},
         bools: new Set(),
     };
-    const alias = { r: 'results', j: 'junit', o: 'out', h: 'help', v: 'version' };
-    const booleans = new Set(['no-ai', 'no-redact', 'help', 'version']);
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         if (a.startsWith('-')) {
-            let [key, val] = a.replace(/^--?/, '').split('=', 2);
-            key = alias[key] ?? key;
-            if (booleans.has(key)) {
+            const rawName = a.split('=', 2)[0];
+            const eqIdx = a.indexOf('=');
+            const rawKey = rawName.replace(/^--?/, '');
+            let val = eqIdx >= 0 ? a.slice(eqIdx + 1) : undefined;
+            const key = ALIAS[rawKey] ?? rawKey;
+            if (!out.cmd) {
+                // Which flags exist depends on the command, and a value flag would swallow the command
+                // name, so before the command only --help and --version are allowed.
+                if (!GLOBAL_BOOLS.has(key))
+                    throw new CliUsageError(`Option ${rawName} must come after the command`);
+                if (val !== undefined)
+                    throw new CliUsageError(`Option --${key} does not take a value`);
                 out.bools.add(key);
                 continue;
             }
-            if (val === undefined)
+            // Own properties only: a command named "constructor" must not find Object.prototype members.
+            const spec = Object.hasOwn(CMD_FLAGS, out.cmd) ? CMD_FLAGS[out.cmd] : undefined;
+            if (!spec) {
+                // Unknown command: main() reports it. Still honour --help and --version.
+                if (GLOBAL_BOOLS.has(key))
+                    out.bools.add(key);
+                continue;
+            }
+            if (spec.bools.has(key)) {
+                if (val !== undefined)
+                    throw new CliUsageError(`Option --${key} does not take a value`);
+                out.bools.add(key);
+                continue;
+            }
+            if (!spec.values.has(key)) {
+                const suggestion = closestFlag(key, [...spec.values, ...spec.bools]);
+                const hint = suggestion ? ` (did you mean --${suggestion}?)` : '';
+                throw new CliUsageError(`Unknown option ${rawName}${hint}`);
+            }
+            if (val === undefined) {
+                // `--out --no-ai` is a missing value, not a folder named "--no-ai". Use --out=-x for a value starting with "-".
+                const next = argv[i + 1];
+                if (next === undefined || (next.startsWith('-') && next !== '-'))
+                    throw new CliUsageError(`Missing value for --${key}`);
                 val = argv[++i];
-            if (val === undefined)
-                throw new Error(`Missing value for --${key}`);
+            }
             (out.flags[key] ??= []).push(val);
         }
         else if (!out.cmd)
@@ -115,6 +185,11 @@ async function main() {
     return 1;
 }
 main().then((code) => process.exit(code), (err) => {
-    console.error(`spectra: ${err?.message ?? err}`);
+    if (err instanceof CliUsageError) {
+        console.error(`spectra: ${err.message}\n\n${HELP}`);
+    }
+    else {
+        console.error(`spectra: ${err?.message ?? err}`);
+    }
     process.exit(1);
 });

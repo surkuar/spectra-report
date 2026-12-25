@@ -59,11 +59,13 @@ function editDistance(a: string, b: string): number {
 }
 
 function closestFlag(key: string, candidates: Iterable<string>): string | undefined {
+  // Allow about one edit per three letters, so a short typo is not matched to an unrelated flag.
+  const limit = Math.max(1, Math.floor(key.length / 3));
   let best: string | undefined;
-  let bestDist = 3;
+  let bestDist = limit + 1;
   for (const c of candidates) {
     const d = editDistance(key, c);
-    if (d <= bestDist) {
+    if (d < bestDist) {
       bestDist = d;
       best = c;
     }
@@ -87,22 +89,37 @@ function parseArgs(argv: string[]) {
       const rawKey = rawName.replace(/^--?/, '');
       let val = eqIdx >= 0 ? a.slice(eqIdx + 1) : undefined;
       const key = ALIAS[rawKey] ?? rawKey;
-      const spec = out.cmd ? CMD_FLAGS[out.cmd] : undefined;
-      const knownBools = spec ? spec.bools : new Set([...GLOBAL_BOOLS, ...CMD_FLAGS.generate.bools]);
-      const knownValues = spec ? spec.values : CMD_FLAGS.generate.values;
-      if (knownBools.has(key)) {
+      if (!out.cmd) {
+        // Which flags exist depends on the command, and a value flag would swallow the command
+        // name, so before the command only --help and --version are allowed.
+        if (!GLOBAL_BOOLS.has(key)) throw new CliUsageError(`Option ${rawName} must come after the command`);
         if (val !== undefined) throw new CliUsageError(`Option --${key} does not take a value`);
         out.bools.add(key);
         continue;
       }
-      if (!knownValues.has(key)) {
-        const allKnown = [...knownValues, ...knownBools];
-        const suggestion = closestFlag(key, allKnown);
+      // Own properties only: a command named "constructor" must not find Object.prototype members.
+      const spec = Object.hasOwn(CMD_FLAGS, out.cmd) ? CMD_FLAGS[out.cmd] : undefined;
+      if (!spec) {
+        // Unknown command: main() reports it. Still honour --help and --version.
+        if (GLOBAL_BOOLS.has(key)) out.bools.add(key);
+        continue;
+      }
+      if (spec.bools.has(key)) {
+        if (val !== undefined) throw new CliUsageError(`Option --${key} does not take a value`);
+        out.bools.add(key);
+        continue;
+      }
+      if (!spec.values.has(key)) {
+        const suggestion = closestFlag(key, [...spec.values, ...spec.bools]);
         const hint = suggestion ? ` (did you mean --${suggestion}?)` : '';
         throw new CliUsageError(`Unknown option ${rawName}${hint}`);
       }
-      if (val === undefined) val = argv[++i];
-      if (val === undefined) throw new CliUsageError(`Missing value for --${key}`);
+      if (val === undefined) {
+        // `--out --no-ai` is a missing value, not a folder named "--no-ai". Use --out=-x for a value starting with "-".
+        const next = argv[i + 1];
+        if (next === undefined || (next.startsWith('-') && next !== '-')) throw new CliUsageError(`Missing value for --${key}`);
+        val = argv[++i];
+      }
       (out.flags[key] ??= []).push(val);
     } else if (!out.cmd) out.cmd = a;
     else out.positional.push(a);
@@ -172,7 +189,7 @@ main().then(
   (code) => process.exit(code),
   (err) => {
     if (err instanceof CliUsageError) {
-      console.error(`${err.message}\n\n${HELP}`);
+      console.error(`spectra: ${err.message}\n\n${HELP}`);
     } else {
       console.error(`spectra: ${err?.message ?? err}`);
     }
