@@ -75,10 +75,8 @@ Both groups come from the same product change but check different elements, so t
 | Issue | Labels | Found in |
 | --- | --- | --- |
 | [#52](https://github.com/surkuar/spectra-report/issues/52) Long locators are masked as `<STR>`, so unrelated failures share one group | bug, good first issue | Starlight run 2 |
-| Generic assertion errors put unrelated failures in one group and reuse a stale AI hint | bug, help wanted | xterm.js run 3 |
-| Test file paths outside Playwright's rootDir show as `../../` in the report | enhancement, good first issue | xterm.js, all runs |
-
-The second and third issues still need issue numbers.
+| [#54](https://github.com/surkuar/spectra-report/issues/54) Generic assertion errors put unrelated failures in one group and reuse a stale AI hint | bug, help wanted | xterm.js run 3 |
+| [#55](https://github.com/surkuar/spectra-report/issues/55) Test file paths outside Playwright's rootDir show as `../../` in the report | enhancement, good first issue | xterm.js, all runs |
 
 Checked and not a Spectra issue: the AI request reached the mock server with the API key as a Bearer token and no `x-api-key` header. A direct test of `@anthropic-ai/sdk` 1.25.0 with a plain `apiKey` sends the same headers, so this comes from the SDK.
 
