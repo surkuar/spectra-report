@@ -1,0 +1,205 @@
+diff --git a/tests/adding-todos/should-add-multiple-todos.spec.ts b/tests/adding-todos/should-add-multiple-todos.spec.ts
+index f441965..a2e5a9e 100644
+--- a/tests/adding-todos/should-add-multiple-todos.spec.ts
++++ b/tests/adding-todos/should-add-multiple-todos.spec.ts
+@@ -5,16 +5,16 @@ import { test, expect } from '../fixtures';
+ test.describe('Adding Todos', () => {
+   test('should add multiple todos', async ({ page }) => {
+     // 1. Add first todo 'Buy milk'
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).fill('Buy milk');
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).press('Enter');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).fill('Buy milk');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).press('Enter');
+ 
+     // Expect: The todo appears in the list, Counter shows '1 item left'
+     await expect(page.getByText('Buy milk')).toBeVisible();
+     await expect(page.getByText('1 item left')).toBeVisible();
+ 
+     // 2. Add second todo 'Walk the dog'
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).fill('Walk the dog');
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).press('Enter');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).fill('Walk the dog');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).press('Enter');
+ 
+     // Expect: Both todos appear in the list, Counter shows '2 items left'
+     await expect(page.getByText('Buy milk')).toBeVisible();
+@@ -22,8 +22,8 @@ test.describe('Adding Todos', () => {
+     await expect(page.getByText('2 items left')).toBeVisible();
+ 
+     // 3. Add third todo 'Finish report'
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).fill('Finish report');
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).press('Enter');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).fill('Finish report');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).press('Enter');
+ 
+     // Expect: All three todos appear in the list, Counter shows '3 items left'
+     await expect(page.getByText('Buy milk')).toBeVisible();
+diff --git a/tests/adding-todos/should-add-single-todo.spec.ts b/tests/adding-todos/should-add-single-todo.spec.ts
+index ce844be..4d7fc95 100644
+--- a/tests/adding-todos/should-add-single-todo.spec.ts
++++ b/tests/adding-todos/should-add-single-todo.spec.ts
+@@ -6,19 +6,19 @@ test.describe('Adding Todos', () => {
+   test('should add single todo', async ({ page }) => {
+     // Step 1: Navigate to the TodoMVC application
+     // Expect: The application loads successfully, The input field 'What needs to be done?' is visible
+-    await expect(page.getByRole('textbox', { name: 'What needs to be done?' })).toBeVisible();
++    await expect(page.getByRole('textbox', { name: 'What needs doing?' })).toBeVisible();
+ 
+     // Step 2: Type 'Buy groceries' into the input field
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).fill('Buy groceries');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).fill('Buy groceries');
+     // Expect: The text appears in the input field
+-    await expect(page.getByRole('textbox', { name: 'What needs to be done?' })).toHaveValue('Buy groceries');
++    await expect(page.getByRole('textbox', { name: 'What needs doing?' })).toHaveValue('Buy groceries');
+ 
+     // Step 3: Press Enter to submit the todo
+     await page.keyboard.press('Enter');
+     // Expect: The new todo 'Buy groceries' appears in the todo list
+     await expect(page.getByText('Buy groceries')).toBeVisible();
+     // Expect: The input field is cleared
+-    await expect(page.getByRole('textbox', { name: 'What needs to be done?' })).toHaveValue('');
++    await expect(page.getByRole('textbox', { name: 'What needs doing?' })).toHaveValue('');
+     // Expect: The todo counter shows '1 item left'
+     await expect(page.getByText('1 item left')).toBeVisible();
+   });
+diff --git a/tests/adding-todos/should-not-add-empty-todo.spec.ts b/tests/adding-todos/should-not-add-empty-todo.spec.ts
+index a2eb8bd..944f4ab 100644
+--- a/tests/adding-todos/should-not-add-empty-todo.spec.ts
++++ b/tests/adding-todos/should-not-add-empty-todo.spec.ts
+@@ -6,10 +6,10 @@ import { test, expect } from '../fixtures';
+ test.describe('Adding Todos', () => {
+   test('should not add empty todo', async ({ page }) => {
+     // 1. Click on the input field without typing anything
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).click();
++    await page.getByRole('textbox', { name: 'What needs doing?' }).click();
+     
+     // Expect: The input field is focused
+-    await expect(page.getByRole('textbox', { name: 'What needs to be done?' })).toBeFocused();
++    await expect(page.getByRole('textbox', { name: 'What needs doing?' })).toBeFocused();
+     
+     // 2. Press Enter
+     await page.keyboard.press('Enter');
+diff --git a/tests/adding-todos/should-trim-whitespace-from-new-todo.spec.ts b/tests/adding-todos/should-trim-whitespace-from-new-todo.spec.ts
+index 0128117..42defa6 100644
+--- a/tests/adding-todos/should-trim-whitespace-from-new-todo.spec.ts
++++ b/tests/adding-todos/should-trim-whitespace-from-new-todo.spec.ts
+@@ -6,8 +6,8 @@ import { test, expect } from '../fixtures';
+ test.describe('Adding Todos', () => {
+   test('should trim whitespace from new todo', async ({ page }) => {
+     // 1. Type '   Todo with spaces   ' (with leading and trailing spaces) and press Enter
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).fill('   Todo with spaces   ');
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).press('Enter');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).fill('   Todo with spaces   ');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).press('Enter');
+ 
+     // Expect: The todo is added as 'Todo with spaces' without leading or trailing whitespace, Counter shows '1 item left'
+     await expect(page.getByText('Todo with spaces')).toBeVisible();
+diff --git a/tests/todo-creation/add-multiple-todos.spec.ts b/tests/todo-creation/add-multiple-todos.spec.ts
+index 253cb27..f0e9406 100644
+--- a/tests/todo-creation/add-multiple-todos.spec.ts
++++ b/tests/todo-creation/add-multiple-todos.spec.ts
+@@ -6,8 +6,8 @@ test.describe('Todo Creation', () => {
+   test('Add multiple todos', async ({ page }) => {
+     // 1. Navigate to the TodoMVC application
+     // Expect: The page loads with an empty todo list
+-    await expect(page.getByRole('textbox', { name: 'What needs to be done?' })).toBeVisible();
+-    const newTodoInput = page.getByRole('textbox', { name: 'What needs to be done?' });
++    await expect(page.getByRole('textbox', { name: 'What needs doing?' })).toBeVisible();
++    const newTodoInput = page.getByRole('textbox', { name: 'What needs doing?' });
+ 
+     await test.step('Add first todo', async () => {
+       // 2. Add first todo 'Buy groceries' by typing and pressing Enter
+diff --git a/tests/todo-creation/add-single-todo.spec.ts b/tests/todo-creation/add-single-todo.spec.ts
+index 1b193c7..320a4fe 100644
+--- a/tests/todo-creation/add-single-todo.spec.ts
++++ b/tests/todo-creation/add-single-todo.spec.ts
+@@ -6,13 +6,13 @@ test.describe('Todo Creation', () => {
+   test('Add a single todo', async ({ page }) => {
+     // 1. Navigate to the TodoMVC application
+     // Expect: The page loads with an empty todo list and input field 'What needs to be done?' is visible
+-    await expect(page.getByRole('textbox', { name: 'What needs to be done?' })).toBeVisible();
++    await expect(page.getByRole('textbox', { name: 'What needs doing?' })).toBeVisible();
+ 
+     // 2. Type 'Buy groceries' into the input field
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).fill('Buy groceries');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).fill('Buy groceries');
+     
+     // Expect: The text appears in the input field
+-    await expect(page.getByRole('textbox', { name: 'What needs to be done?' })).toHaveValue('Buy groceries');
++    await expect(page.getByRole('textbox', { name: 'What needs doing?' })).toHaveValue('Buy groceries');
+ 
+     // 3. Press Enter to submit the todo
+     await page.keyboard.press('Enter');
+@@ -21,7 +21,7 @@ test.describe('Todo Creation', () => {
+     await expect(page.getByText('Buy groceries')).toBeVisible();
+     
+     // Expect: The input field is cleared
+-    await expect(page.getByRole('textbox', { name: 'What needs to be done?' })).toHaveValue('');
++    await expect(page.getByRole('textbox', { name: 'What needs doing?' })).toHaveValue('');
+ 
+     // Post Condition - The todo counter shows '1 item left'
+     await expect(page.getByText('1 item left')).toBeVisible();
+diff --git a/tests/todo-creation/add-todo-special-chars.spec.ts b/tests/todo-creation/add-todo-special-chars.spec.ts
+index ae05e3c..879f28b 100644
+--- a/tests/todo-creation/add-todo-special-chars.spec.ts
++++ b/tests/todo-creation/add-todo-special-chars.spec.ts
+@@ -6,11 +6,11 @@ test.describe('Todo Creation', () => {
+   test('Add todo with special characters', async ({ page }) => {
+     // 1. Navigate to the TodoMVC application
+     // Expect: The page loads with an empty todo list
+-    await expect(page.getByRole('textbox', { name: 'What needs to be done?' })).toBeVisible();
++    await expect(page.getByRole('textbox', { name: 'What needs doing?' })).toBeVisible();
+ 
+     // 2. Type 'Buy @groceries & supplies (urgent!)' into the input field and press Enter
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).fill('Buy @groceries & supplies (urgent!)');
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).press('Enter');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).fill('Buy @groceries & supplies (urgent!)');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).press('Enter');
+ 
+     // Expect: The todo appears in the list with all special characters preserved
+     await expect(page.getByText('Buy @groceries & supplies (urgent!)')).toBeVisible();
+diff --git a/tests/todo-creation/prevent-empty-todo.spec.ts b/tests/todo-creation/prevent-empty-todo.spec.ts
+index eb6bfcf..7f96107 100644
+--- a/tests/todo-creation/prevent-empty-todo.spec.ts
++++ b/tests/todo-creation/prevent-empty-todo.spec.ts
+@@ -7,17 +7,17 @@ test.describe('Todo Creation', () => {
+   test('Prevent adding empty todo', async ({ page }) => {
+     // Step 1: Navigate to the TodoMVC application
+     // Expect: The page loads with an empty todo list
+-    await expect(page.getByRole('textbox', { name: 'What needs to be done?' })).toBeVisible();
++    await expect(page.getByRole('textbox', { name: 'What needs doing?' })).toBeVisible();
+ 
+     // Step 2: Click into the input field without typing anything and press Enter
+     // Expect: No todo is added to the list
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).click();
++    await page.getByRole('textbox', { name: 'What needs doing?' }).click();
+     await page.keyboard.press('Enter');
+ 
+     // Post Conditions: The todo list remains empty
+     await expect(page.locator('.todo-list li')).toHaveCount(0);
+ 
+     // Post Conditions: The input field is still focused and empty
+-    await expect(page.getByRole('textbox', { name: 'What needs to be done?' })).toHaveValue('');
++    await expect(page.getByRole('textbox', { name: 'What needs doing?' })).toHaveValue('');
+   });
+ });
+diff --git a/tests/todo-creation/prevent-whitespace-todo.spec.ts b/tests/todo-creation/prevent-whitespace-todo.spec.ts
+index 80f6c5e..317b194 100644
+--- a/tests/todo-creation/prevent-whitespace-todo.spec.ts
++++ b/tests/todo-creation/prevent-whitespace-todo.spec.ts
+@@ -7,12 +7,12 @@ test.describe('Todo Creation', () => {
+   test('Prevent adding whitespace-only todo', async ({ page }) => {
+     // 1. Navigate to the TodoMVC application
+     // Expect: The page loads with an empty todo list
+-    await expect(page.getByRole('textbox', { name: 'What needs to be done?' })).toBeVisible();
++    await expect(page.getByRole('textbox', { name: 'What needs doing?' })).toBeVisible();
+ 
+     // 2. Type only spaces '   ' into the input field and press Enter
+     // Expect: No todo is added to the list
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).fill('   ');
+-    await page.getByRole('textbox', { name: 'What needs to be done?' }).press('Enter');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).fill('   ');
++    await page.getByRole('textbox', { name: 'What needs doing?' }).press('Enter');
+     
+     // Verify no todo was added (todo list remains empty)
+     await expect(page.getByRole('listitem')).toHaveCount(0);
