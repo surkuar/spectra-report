@@ -61,6 +61,11 @@ export interface TestCase {
     /** Filled in by `generate`: previous results, oldest first (excludes this run). */
     history?: HistoryEntry[];
     flakeRate?: number;
+    /** Exact numerator and denominator behind flakeRate (up to 20 non-skipped runs). */
+    flakeEvidence?: {
+        unstable: number;
+        total: number;
+    };
     isNewFailure?: boolean;
     clusterId?: string;
 }

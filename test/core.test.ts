@@ -147,6 +147,24 @@ test('flakeRate: retries and blips count, a lasting break does not', () => {
   assert.equal(flakeRate([], 'passed'), 0);
 });
 
+test('flake evidence counts match the rate, excluding skipped runs and using the same window', () => {
+  const h = emptyHistory();
+  h.tests['later'] = hist('passed', 'skipped', 'passed', 'passed');
+  h.tests['window'] = hist('flaky', ...Array<Status>(19).fill('passed'), 'skipped');
+  const tests = [
+    flakyTc('first', [GENERIC_TIMEOUT]),
+    flakyTc('later', [GENERIC_TIMEOUT]),
+    flakyTc('window', [GENERIC_TIMEOUT]),
+    tc('skipped', 'skipped'),
+  ];
+  annotateWithHistory(tests, h);
+  assert.deepEqual(tests.map((t) => t.flakeEvidence), [
+    { unstable: 1, total: 1 }, { unstable: 1, total: 4 },
+    { unstable: 1, total: 20 }, { unstable: 0, total: 0 },
+  ]);
+  assert.deepEqual(tests.map((t) => t.flakeRate), [1, 0.25, 0.05, 0]);
+});
+
 test('annotateWithHistory flags new failures only when the last run was not failing', () => {
   const h = emptyHistory();
   h.tests['a'] = hist('passed', 'passed');
@@ -562,11 +580,19 @@ test('summary has the sticky marker, new failures and escapes pipes', () => {
 test('summary counts only failure groups and gives flaky tests a likely cause', () => {
   const f = tc('a', 'failed', 'boom');
   const k = flakyTc('k', [GENERIC_TIMEOUT, overlayError('.mx_GenericEventListSummary')]);
+  annotateWithHistory([f, k], emptyHistory());
   const report: any = { run: { id: 'r', startedAt: '', durationMs: 1000 }, stats: { total: 2, passed: 0, failed: 1, flaky: 1, skipped: 0 }, tests: [f, k], clusters: clusterFailures([f, k]) };
   const md = renderSummary(report);
   assert.match(md, /Failure groups \(1\)/);
   assert.match(md, /: 1 failed test</);
-  assert.match(md, /Flaky \(1\)[\s\S]*flake rate 0%\): locator\.click: Test timeout/);
+  assert.match(md, /Flaky \(1\)[\s\S]*flaky in 1 of 1 runs\): locator\.click: Test timeout/);
+  const h = emptyHistory();
+  h.tests[k.id] = hist('passed', 'skipped', 'passed', 'passed');
+  annotateWithHistory([k], h);
+  assert.match(renderSummary(report), /flaky in 1 of 4 runs/);
+  // The numerator and denominator are unavailable for older reports.
+  delete k.flakeEvidence;
+  assert.match(renderSummary(report), /history sample unavailable/);
 });
 
 test('safeJson cannot break out of a script context', () => {

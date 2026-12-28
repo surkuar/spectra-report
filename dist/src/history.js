@@ -22,9 +22,13 @@ export function loadHistory(file) {
  * 0 = stable, 1 = unstable every run.
  */
 export function flakeRate(previous, current, window = 20) {
+    return rateFromEvidence(flakeEvidence(previous, current, window));
+}
+function rateFromEvidence(evidence) {
+    return evidence.total ? Math.round((evidence.unstable / evidence.total) * 100) / 100 : 0;
+}
+function flakeEvidence(previous, current, window = 20) {
     const seq = [...previous.map((h) => h.status), current].filter((s) => s !== 'skipped').slice(-window);
-    if (seq.length === 0)
-        return 0;
     let unstable = 0;
     for (let i = 0; i < seq.length; i++) {
         if (seq[i] === 'flaky')
@@ -32,14 +36,15 @@ export function flakeRate(previous, current, window = 20) {
         else if (seq[i] === 'failed' && i > 0 && i < seq.length - 1 && seq[i - 1] !== 'failed' && seq[i + 1] !== 'failed')
             unstable++;
     }
-    return Math.round((unstable / seq.length) * 100) / 100;
+    return { unstable, total: seq.length };
 }
 /** Attach history, flake rate and new-failure flags to this run's tests. */
 export function annotateWithHistory(tests, history) {
     for (const t of tests) {
         const prev = history.tests[t.id] ?? [];
         t.history = prev.slice(-20);
-        t.flakeRate = flakeRate(prev, t.status);
+        t.flakeEvidence = flakeEvidence(prev, t.status);
+        t.flakeRate = rateFromEvidence(t.flakeEvidence);
         const last = [...prev].reverse().find((h) => h.status !== 'skipped');
         t.isNewFailure = t.status === 'failed' && (!last || last.status !== 'failed');
     }
