@@ -58,4 +58,8 @@ Each issue says which project and run it came from.
 | [#52](https://github.com/surkuar/spectra-report/issues/52) Long locators are masked as `<STR>`, so unrelated failures share one group | Starlight |
 | [#54](https://github.com/surkuar/spectra-report/issues/54) Generic assertion errors put unrelated failures in one group and reuse a stale AI hint | xterm.js |
 | [#55](https://github.com/surkuar/spectra-report/issues/55) Test file paths outside Playwright's rootDir show as `../../` in the report | xterm.js |
-| TODO-ISSUES | TodoMVC |
+| [#58](https://github.com/surkuar/spectra-report/issues/58) JUnit import: the same test gets a different id on Windows and Linux | TodoMVC, run 3 (JUnit import) |
+| [#59](https://github.com/surkuar/spectra-report/issues/59) Failures on one locator split into several groups by action (expect, fill, click timeout) | TodoMVC, run 2 |
+| [#60](https://github.com/surkuar/spectra-report/issues/60) Flaky list shows a regression that was fixed in the next run as unstable | TodoMVC, run 4 |
+| [#61](https://github.com/surkuar/spectra-report/issues/61) Flake rate says 100% after a single run | TodoMVC, run 1 |
+| [#62](https://github.com/surkuar/spectra-report/issues/62) Option to publish attachments only for failed and flaky tests | TodoMVC, runs 1 to 4 |

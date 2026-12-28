@@ -115,4 +115,12 @@ Checked and working: the Playwright reporter on Windows (backslash paths are sto
 
 ## Issues found
 
-Issue links are listed in [`../README.md`](../README.md#issues-found-by-these-runs).
+| Issue | Seen in |
+|---|---|
+| [#58](https://github.com/surkuar/spectra-report/issues/58) JUnit import: the same test gets a different id on Windows and Linux | Run 3, JUnit import of the Windows run |
+| [#59](https://github.com/surkuar/spectra-report/issues/59) Failures on one locator split into several groups by action | Run 2: 9 tests, one cause, 3 groups |
+| [#60](https://github.com/surkuar/spectra-report/issues/60) Flaky list shows a regression that was fixed in the next run as unstable | Run 4: "3 unstable tests" with 72 passed |
+| [#61](https://github.com/surkuar/spectra-report/issues/61) Flake rate says 100% after a single run | Run 1 |
+| [#62](https://github.com/surkuar/spectra-report/issues/62) Option to publish attachments only for failed and flaky tests | Runs 1 to 4: 12 of 13 MB were videos of passing tests |
+
+The full list for all projects is in [`../README.md`](../README.md#issues-found-by-these-runs).
