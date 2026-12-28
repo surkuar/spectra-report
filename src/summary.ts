@@ -114,7 +114,9 @@ export function renderSummary(report: Report, opts: { maxRows?: number } = {}): 
         .map((t) => {
           const c = report.clusters.find((x) => x.id === t.clusterId);
           const cause = c?.ai?.summary ?? c?.title;
-          return `- ${testName(t)} (flake rate ${Math.round((t.flakeRate ?? 0) * 100)}%)${cause ? `: ${esc(truncate(cause, 120))}` : ''}`;
+          const evidence = t.flakeEvidence;
+          const label = evidence?.total ? `flaky in ${evidence.unstable} of ${evidence.total} runs` : 'history sample unavailable';
+          return `- ${testName(t)} (${label})${cause ? `: ${esc(truncate(cause, 120))}` : ''}`;
         })
         .join('\n'),
     );
