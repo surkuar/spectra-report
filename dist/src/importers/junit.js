@@ -85,7 +85,7 @@ export function importJUnit(xml, sourceName = 'junit.xml') {
         for (const tc of suite.children.filter((c) => c.name === 'testcase')) {
             const title = tc.attrs.name ?? 'unnamed';
             const file = (tc.attrs.file ?? tc.attrs.classname ?? suiteName ?? sourceName).replace(/\\/g, '/');
-            const titlePath = [suiteName, title].filter(Boolean);
+            const titlePath = [suiteName.replace(/\\/g, '/'), title].filter(Boolean);
             const failure = tc.children.find((c) => c.name === 'failure' || c.name === 'error');
             const skipped = tc.children.find((c) => c.name === 'skipped');
             const flakyFailures = tc.children.filter((c) => c.name === 'flakyFailure' || c.name === 'rerunFailure');
