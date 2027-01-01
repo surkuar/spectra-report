@@ -44,6 +44,8 @@ export interface HistoryEntry {
   at: string;
   status: Status;
   durationMs: number;
+  /** Number of attempts in this run; absent in older history files. */
+  attemptCount?: number;
 }
 
 export interface TestCase {

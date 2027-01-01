@@ -17,7 +17,7 @@ export function loadHistory(file) {
 }
 /**
  * Share of recent runs (this one included) that look flaky: the test passed only
- * on retry, or failed once between two passing runs (a "blip").
+ * on retry, or failed on a single attempt between two passing runs (a "blip").
  * A test that breaks and stays broken is a real failure, not flakiness.
  * 0 = stable, 1 = unstable every run.
  */
@@ -28,12 +28,18 @@ function rateFromEvidence(evidence) {
     return evidence.total ? Math.round((evidence.unstable / evidence.total) * 100) / 100 : 0;
 }
 function flakeEvidence(previous, current, window = 20) {
-    const seq = [...previous.map((h) => h.status), current].filter((s) => s !== 'skipped').slice(-window);
+    const seq = [...previous, { status: current }]
+        .filter((h) => h.status !== 'skipped')
+        .slice(-window);
     let unstable = 0;
     for (let i = 0; i < seq.length; i++) {
-        if (seq[i] === 'flaky')
+        const { status, attemptCount } = seq[i];
+        if (status === 'flaky')
             unstable++;
-        else if (seq[i] === 'failed' && i > 0 && i < seq.length - 1 && seq[i - 1] !== 'failed' && seq[i + 1] !== 'failed')
+        // Old history lacks attempt counts. Only rule out a blip when we know retries failed.
+        else if (status === 'failed' && (attemptCount ?? 1) <= 1 &&
+            i > 0 && i < seq.length - 1 &&
+            seq[i - 1].status !== 'failed' && seq[i + 1].status !== 'failed')
             unstable++;
     }
     return { unstable, total: seq.length };
@@ -70,7 +76,7 @@ export function boundAiCache(cache, max = 300) {
 export function nextHistory(history, report, maxPerTest = 50, maxRuns = 100) {
     const tests = { ...history.tests };
     for (const t of report.tests) {
-        const entry = { runId: report.run.id, at: report.run.startedAt, status: t.status, durationMs: t.durationMs };
+        const entry = { runId: report.run.id, at: report.run.startedAt, status: t.status, durationMs: t.durationMs, attemptCount: t.attempts.length };
         tests[t.id] = [...(tests[t.id] ?? []).filter((e) => e.runId !== report.run.id), entry].slice(-maxPerTest);
     }
     const runs = [

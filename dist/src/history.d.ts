@@ -3,7 +3,7 @@ export declare function emptyHistory(): HistoryFile;
 export declare function loadHistory(file?: string): HistoryFile;
 /**
  * Share of recent runs (this one included) that look flaky: the test passed only
- * on retry, or failed once between two passing runs (a "blip").
+ * on retry, or failed on a single attempt between two passing runs (a "blip").
  * A test that breaks and stays broken is a real failure, not flakiness.
  * 0 = stable, 1 = unstable every run.
  */

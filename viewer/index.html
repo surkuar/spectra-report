@@ -629,7 +629,7 @@ pre.err .exp { color: var(--exp); } pre.err .rcv { color: var(--rcv); } pre.err 
   }
   function viewFlaky() {
     app.appendChild(h('h1', { text: flakyList.length ? flakyList.length + ' unstable ' + (flakyList.length === 1 ? 'test' : 'tests') : 'No flaky tests' }));
-    app.appendChild(h('p', { class: 'sub', text: 'Flaky runs = count out of the last 20 non-skipped runs where a test passed only on retry or failed once between passing runs.' }));
+    app.appendChild(h('p', { class: 'sub', text: 'Flaky runs = count out of the last 20 non-skipped runs where a test passed only on retry or failed between passing runs without a recorded retry.' }));
     if (!flakyList.length) return;
     var quarantine = flakyList.filter(function (t) { return (t.flakeRate || 0) >= 0.2 || t.status === 'flaky'; }).map(function (t) { return '# ' + t.file + (t.line ? ':' + t.line : '') + '\n' + full(t); }).join('\n');
     app.appendChild(h('div', { class: 'toolbar' }, h('button', { class: 'btn', type: 'button', onclick: function () { copy(quarantine); }, text: 'Copy quarantine list' })));
