@@ -13,7 +13,7 @@ import { PROMPT_VERSION, aiOptionsFromEnv, buildChangeContext, buildPrompt, buil
 import { changeSetFromEnv } from '../src/changes.js';
 import { renderSummary, COMMENT_MARKER, codeBlock, esc, escHtml } from '../src/summary.js';
 import { generate, safeJson } from '../src/generate.js';
-import type { HistoryEntry, RawRun, Status, TestCase } from '../src/types.js';
+import type { HistoryEntry, RawRun, Report, Status, TestCase } from '../src/types.js';
 import { inertFileName, OUTPUT_MARKER, prepareOutputDir, VERSION } from '../src/util.js';
 
 function tc(id: string, status: Status, message?: string, extra: Partial<TestCase> = {}): TestCase {
@@ -163,6 +163,67 @@ test('flake evidence counts match the rate, excluding skipped runs and using the
     { unstable: 1, total: 20 }, { unstable: 0, total: 0 },
   ]);
   assert.deepEqual(tests.map((t) => t.flakeRate), [1, 0.25, 0.05, 0]);
+});
+
+test('failed retries are not blips but single-attempt and legacy failures still are', () => {
+  for (const [attemptCount, unstable] of [[2, 0], [1, 1], [undefined, 1]] as const) {
+    const h = emptyHistory();
+    const entries = hist('passed', 'failed');
+    h.tests['a'] = entries.map((entry) => entry.status === 'failed' && attemptCount !== undefined
+      ? { ...entry, attemptCount }
+      : entry);
+    const current = tc('a', 'passed');
+    annotateWithHistory([current], h);
+
+    assert.deepEqual(current.flakeEvidence, { unstable, total: 3 }, String(attemptCount));
+    assert.equal(current.flakeRate, Math.round(unstable / 3 * 100) / 100);
+    assert.equal(flakeRate(h.tests['a'], 'passed'), current.flakeRate);
+    assert.equal(current.history?.at(-1)?.status, 'failed');
+  }
+});
+
+test('explicit flaky runs still count and skipped runs remain outside the denominator', () => {
+  const entries = hist('passed', 'skipped', 'flaky', 'failed', 'skipped');
+  const h = emptyHistory();
+  h.tests['a'] = entries.map((entry) => ({ ...entry, attemptCount: entry.status === 'skipped' ? 0 : 2 }));
+  const current = tc('a', 'passed');
+  annotateWithHistory([current], h);
+
+  // The explicit flaky run counts, but the retried failure does not.
+  assert.deepEqual(current.flakeEvidence, { unstable: 1, total: 4 });
+  assert.equal(current.flakeRate, 0.25);
+  assert.equal(flakeRate(h.tests['a'], 'passed'), 0.25);
+});
+
+test('nextHistory persists attempt counts without changing existing history entries', () => {
+  const h = emptyHistory();
+  h.tests['retried'] = hist('passed');
+  const retried = tc('retried', 'failed', 'assertion mismatch');
+  retried.attempts.push({ ...retried.attempts[0], retry: 1 });
+  const report: Report = {
+    schemaVersion: 1,
+    generator: 'test',
+    generatedAt: '2026-01-03T00:00:00Z',
+    run: { id: 'now', startedAt: '2026-01-03T00:00:00Z', durationMs: 400, framework: 'playwright' },
+    stats: { total: 4, passed: 1, failed: 1, flaky: 1, skipped: 1 },
+    tests: [
+      retried,
+      tc('single', 'passed'),
+      flakyTc('flaky', ['retry then pass']),
+      tc('skipped', 'skipped', undefined, { attempts: [] }),
+    ],
+    clusters: [],
+    trend: [],
+  };
+  const next = nextHistory(h, report);
+  const persisted = JSON.parse(JSON.stringify(next)) as typeof next;
+  assert.deepEqual(persisted.tests['retried'][0], h.tests['retried'][0]);
+  for (const t of report.tests) {
+    assert.deepEqual(persisted.tests[t.id].at(-1), {
+      runId: report.run.id, at: report.run.startedAt, status: t.status,
+      durationMs: t.durationMs, attemptCount: t.attempts.length,
+    });
+  }
 });
 
 test('annotateWithHistory flags new failures only when the last run was not failing', () => {

@@ -18,7 +18,7 @@ export function loadHistory(file?: string): HistoryFile {
 
 /**
  * Share of recent runs (this one included) that look flaky: the test passed only
- * on retry, or failed once between two passing runs (a "blip").
+ * on retry, or failed on a single attempt between two passing runs (a "blip").
  * A test that breaks and stays broken is a real failure, not flakiness.
  * 0 = stable, 1 = unstable every run.
  */
@@ -31,11 +31,19 @@ function rateFromEvidence(evidence: { unstable: number; total: number }): number
 }
 
 function flakeEvidence(previous: HistoryEntry[], current: Status, window = 20): { unstable: number; total: number } {
-  const seq = [...previous.map((h) => h.status), current].filter((s) => s !== 'skipped').slice(-window);
+  const seq: Pick<HistoryEntry, 'status' | 'attemptCount'>[] = [...previous, { status: current }]
+    .filter((h) => h.status !== 'skipped')
+    .slice(-window);
   let unstable = 0;
   for (let i = 0; i < seq.length; i++) {
-    if (seq[i] === 'flaky') unstable++;
-    else if (seq[i] === 'failed' && i > 0 && i < seq.length - 1 && seq[i - 1] !== 'failed' && seq[i + 1] !== 'failed') unstable++;
+    const { status, attemptCount } = seq[i];
+    if (status === 'flaky') unstable++;
+    // Old history lacks attempt counts. Only rule out a blip when we know retries failed.
+    else if (
+      status === 'failed' && (attemptCount ?? 1) <= 1 &&
+      i > 0 && i < seq.length - 1 &&
+      seq[i - 1].status !== 'failed' && seq[i + 1].status !== 'failed'
+    ) unstable++;
   }
   return { unstable, total: seq.length };
 }
@@ -72,7 +80,7 @@ export function boundAiCache(cache: Record<string, AiInsight>, max = 300): Recor
 export function nextHistory(history: HistoryFile, report: Report, maxPerTest = 50, maxRuns = 100): HistoryFile {
   const tests: Record<string, HistoryEntry[]> = { ...history.tests };
   for (const t of report.tests) {
-    const entry: HistoryEntry = { runId: report.run.id, at: report.run.startedAt, status: t.status, durationMs: t.durationMs };
+    const entry: HistoryEntry = { runId: report.run.id, at: report.run.startedAt, status: t.status, durationMs: t.durationMs, attemptCount: t.attempts.length };
     tests[t.id] = [...(tests[t.id] ?? []).filter((e) => e.runId !== report.run.id), entry].slice(-maxPerTest);
   }
   const runs = [
