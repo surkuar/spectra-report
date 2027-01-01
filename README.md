@@ -282,6 +282,8 @@ The Action runs on Linux runners (`ubuntu-*`) and needs Node 18+, which GitHub r
 
 TestNG, JUnit 5, pytest, Cucumber-JVM, Jest and most CI tools can emit JUnit XML. Spectra imports it with failure grouping, history and AI hints. It has no step tree or attachments yet.
 
+JUnit suite names use forward slashes so that a test reported with Windows and POSIX path separators keeps the same ID and history. **Upgrade note (#58):** previously stored Windows JUnit IDs whose suite names contained backslashes change once to the normalized ID; their old entries are not automatically migrated and the first new run may appear as a new test. POSIX suite names and Playwright reporter IDs are unchanged.
+
 ```yaml
 - uses: surkuar/spectra-report@v0
   if: always()
